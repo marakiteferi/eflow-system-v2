@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useRef, useContext } from 'react';
 import api, { fileUrl as buildFileUrl } from '../api';
 import { AuthContext } from '../context/AuthContext';
+import Icon from './Icon';
+import { Badge, Button, IconButton, FilePicker, Loading, Modal, Notice, StatusBadge, TextButton, Toast } from './ui';
+import { formatDate, formatDateTime } from '../format';
 
 // ── Progress tracker ─────────────────────────────────────────────────────────
 // Predicts the steps a document will pass through, mirroring the server's routing
@@ -96,6 +99,24 @@ const buildProgressSteps = (flowStructure, docTag) => {
   }
 
   return path;
+};
+
+const Section = ({ title, action, children }) => (
+  <section className="py-6 border-t border-line first:border-t-0 first:pt-0">
+    <div className="flex items-center justify-between gap-3 mb-4">
+      <h3 className="text-[15px] font-semibold text-gray-900">{title}</h3>
+      {action}
+    </div>
+    {children}
+  </section>
+);
+
+// How each stage of the route is drawn
+const STEP_LOOK = {
+  completed: { circle: 'bg-green-100 text-green-700', icon: 'check', text: 'text-gray-900', note: '' },
+  current: { circle: 'border-2 border-brand-500 bg-surface', text: 'text-gray-900 font-medium', note: 'Waiting for approval' },
+  rejected: { circle: 'bg-red-100 text-red-700', icon: 'close', text: 'text-gray-900 font-medium', note: 'Rejected here' },
+  future: { circle: 'border-2 border-gray-300 bg-surface', text: 'text-gray-500', note: '' },
 };
 
 const DocumentDetailsModal = ({ document, onClose }) => {
@@ -313,639 +334,333 @@ const DocumentDetailsModal = ({ document, onClose }) => {
   const isAssignee = document.current_assignee_id === user?.id;
   const isAdmin = user?.role_id === 3;
 
+  const refreshLinks = async () => setVerificationLinks((await api.get(`/documents/${document.id}/verification-links`)).data);
+
+  const generateLink = async () => {
+    setIsGeneratingLink(true);
+    try {
+      await api.post(`/documents/${document.id}/verification-link`, {
+        purpose: newLinkPurpose,
+        expires_in_days: newLinkExpiryDays,
+        max_uses: newLinkMaxUses
+      });
+      showToast('success', 'Verification link created.');
+      setNewLinkPurpose('');
+      setNewLinkExpiryDays('');
+      setNewLinkMaxUses('');
+      await refreshLinks();
+    } catch (err) {
+      showToast('error', err.response?.data?.message || 'Could not create the link.');
+    } finally {
+      setIsGeneratingLink(false);
+    }
+  };
+
+  const revokeLink = async (link) => {
+    if (!window.confirm('Revoke this link? It will no longer work.')) return;
+    try {
+      await api.patch(`/documents/verification-links/${link.id}/revoke`);
+      await refreshLinks();
+      showToast('success', 'Link revoked.');
+    } catch (e) {
+      showToast('error', 'Could not revoke the link.');
+    }
+  };
+
+  const downloadStored = (e, path, title) => handleDownload(e, buildFileUrl(path.replace(/\\/g, '/')), title);
+  const clearancesDone = clearances.filter(c => c.fulfilled_by_document_id).length;
+
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center p-4 z-[60]">
-      {/* Toast */}
-      {toastMsg.text && (
-        <div className="fixed top-6 right-6 z-[80] animate-fade-in">
-          <div className={`px-6 py-4 rounded-xl shadow-2xl border-l-4 font-semibold text-sm flex items-center gap-3 ${toastMsg.type === 'error' ? 'bg-white border-red-500 text-red-700' : 'bg-white border-green-500 text-green-700'}`}>
-            <span className="text-xl">{toastMsg.type === 'error' ? '🚨' : '✅'}</span>
-            {toastMsg.text}
-          </div>
-        </div>
-      )}
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-6xl max-h-[90vh] flex flex-col overflow-hidden">
-        
-        {/* Header */}
-        <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center bg-gray-50">
-          <div className="flex flex-col">
-            <h2 className="text-xl font-bold text-gray-800">{document.title}</h2>
-            <div className="flex items-center gap-3 mt-1">
-              <p className="text-sm text-gray-500">Submitted on: {new Date(document.created_at).toLocaleString()}</p>
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center sm:p-4 z-[60]" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <Toast {...toastMsg} />
+      <div role="dialog" aria-modal="true" aria-label={document.title}
+        className="page-in bg-surface text-gray-900 sm:border border-line sm:rounded-2xl shadow-dialog w-full max-w-6xl h-full sm:h-[90vh] flex flex-col overflow-hidden">
+
+        <div className="px-5 sm:px-6 py-4 border-b border-line flex items-start sm:items-center justify-between gap-4">
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold tracking-[-0.01em]">{document.title}</h2>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1">
+              <StatusBadge status={document.status} />
+              <span className="text-sm text-gray-500">Submitted {formatDateTime(document.created_at)}</span>
             </div>
           </div>
-          <div className="flex items-center gap-4">
-            <button 
-              onClick={handleDownload}
-              className="bg-indigo-600 text-white px-4 py-2 rounded text-sm font-bold shadow hover:bg-indigo-700 transition-colors flex items-center gap-2"
-            >
-              📥 Download
-            </button>
-            <button onClick={onClose} className="text-gray-400 hover:text-red-600 font-bold text-3xl leading-none transition-colors">&times;</button>
+          <div className="flex items-center gap-1 shrink-0">
+            <span className="hidden sm:inline-flex mr-1"><Button size="sm" variant="secondary" icon="download" onClick={handleDownload}>Download</Button></span>
+            <IconButton icon="download" label="Download" onClick={handleDownload} className="sm:hidden" />
+            <IconButton icon="close" label="Close" onClick={onClose} />
           </div>
         </div>
 
-        {/* Content Area - Split Screen */}
-        <div className="flex flex-col md:flex-row flex-grow overflow-hidden">
-          
-          {/* Left Side: Document Viewer */}
-          <div 
-            ref={viewerRef}
-            className="md:w-1/2 p-6 border-r border-gray-200 bg-white overflow-hidden flex flex-col items-center justify-center relative group"
-          >
-            {/* Fullscreen Button */}
-            <button 
-              onClick={toggleFullScreen}
-              className="absolute top-4 right-4 bg-gray-800 bg-opacity-70 text-white p-2 rounded hover:bg-opacity-100 transition-opacity z-10 flex items-center gap-2 text-xs font-bold shadow-lg"
-            >
-              ⛶ Fullscreen
-            </button>
+        <div className="flex flex-col lg:flex-row flex-1 min-h-0 overflow-y-auto lg:overflow-hidden">
 
-            {isPdf ? (
-              <iframe 
-                src={`${fileUrl}#toolbar=0`} 
-                title="PDF Viewer"
-                className="w-full h-full min-h-[500px] border border-gray-300 shadow-md rounded bg-white"
-              />
-            ) : isImage ? (
-              <div 
-                ref={imageContainerRef}
-                className="w-full h-full overflow-hidden flex items-center justify-center bg-gray-100 border border-gray-300 shadow-inner rounded cursor-crosshair relative"
-              >
-                {/* Reset Zoom Indicator */}
-                {scale !== 1 && (
-                  <button 
-                    onClick={() => setScale(1)} 
-                    className="absolute bottom-4 right-4 bg-white px-3 py-1 rounded shadow text-xs font-bold text-gray-600 hover:text-indigo-600 z-10"
-                  >
-                    Reset Zoom ({(scale * 100).toFixed(0)}%)
-                  </button>
-                )}
-                <img 
-                  src={fileUrl} 
-                  alt="Uploaded Document" 
-                  style={{ transform: `scale(${scale})`, transition: 'transform 0.1s ease-out', transformOrigin: 'center' }}
-                  className="max-w-none shadow-md bg-white pointer-events-none"
-                  onError={(e) => { e.target.onerror = null; e.target.src = 'https://via.placeholder.com/400x600?text=File+Not+Found'; }}
-                />
-              </div>
-            ) : (
-              <div className="flex items-center justify-center h-full w-full text-gray-500">
-                Unsupported file format. Please download to view.
-              </div>
-            )}
-          </div>
-
-          {/* Right Side: Data, OCR, and Timeline */}
-          <div className="md:w-1/2 p-6 overflow-y-auto bg-white flex flex-col gap-6">
-            
-            {/* Status Badge */}
-            <div>
-              <h3 className="text-sm font-bold text-gray-700 uppercase tracking-wider mb-2">Current Status</h3>
-              <span className={`px-4 py-1 text-sm font-bold rounded-full ${document.status === 'Approved' ? 'bg-green-100 text-green-800' : document.status === 'Rejected' ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800'}`}>
-                {document.status}
-              </span>
-            </div>
-
-            {/* OCR Text */}
-            <div className="flex flex-col">
-              <h3 className="text-sm font-bold text-gray-700 uppercase tracking-wider mb-2">Extracted OCR Text</h3>
-              <textarea 
-                readOnly
-                className="w-full h-32 p-3 border border-gray-200 rounded-lg bg-gray-50 text-gray-700 font-mono text-sm resize-none focus:outline-none"
-                value={document.extracted_text || 'No text extracted from this document.'}
-              />
-            </div>
-
-            {/* Clearances Block */}
-            {clearances.length > 0 && (
-              <div className="flex flex-col bg-gray-50 p-4 border border-gray-200 rounded-xl">
-                <div className="flex justify-between items-center mb-2">
-                  <h3 className="text-sm font-bold text-gray-700 uppercase tracking-wider">Required Clearances</h3>
-                  <span className="text-xs font-bold text-gray-500 bg-white px-2 py-1 rounded border border-gray-200">{clearances.filter(c => c.fulfilled_by_document_id).length} / {clearances.length} Completed</span>
+          {/* The document itself */}
+          <div ref={viewerRef} className="lg:w-[52%] h-[55vh] lg:h-auto shrink-0 bg-gray-100 p-4 sm:p-5 flex flex-col relative">
+            <div className="flex-1 min-h-0">
+              {isPdf ? (
+                <iframe src={`${fileUrl}#toolbar=0`} title={document.title} className="paper w-full h-full rounded-md shadow-pop" />
+              ) : isImage ? (
+                <div ref={imageContainerRef} className="w-full h-full overflow-hidden flex items-center justify-center rounded-md cursor-zoom-in relative">
+                  {scale !== 1 && (
+                    <Button size="sm" variant="secondary" onClick={() => setScale(1)} className="absolute bottom-3 right-3 z-10">Reset zoom ({(scale * 100).toFixed(0)}%)</Button>
+                  )}
+                  <img
+                    src={fileUrl}
+                    alt={document.title}
+                    style={{ transform: `scale(${scale})`, transition: 'transform 0.1s ease-out', transformOrigin: 'center' }}
+                    className="paper max-w-full max-h-full shadow-pop pointer-events-none"
+                  />
                 </div>
-                <div className="w-full bg-gray-200 rounded-full h-1.5 mb-4 overflow-hidden">
-                  <div className="bg-blue-600 h-1.5 transition-all duration-300" style={{ width: `${(clearances.filter(c => c.fulfilled_by_document_id).length / clearances.length) * 100}%` }}></div>
-                </div>
-                <div className="space-y-3">
-                  {clearances.map((c, idx) => (
-                    <div key={idx} className="bg-white p-3 rounded-lg border border-gray-200 shadow-sm flex flex-col gap-1.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm font-bold text-gray-800">{c.required_workflow_name}</span>
-                        {c.fulfilled_by_document_id ? (
-                          <span className="inline-flex items-center gap-1 text-[10px] uppercase font-bold text-green-700 bg-green-100 px-2 py-0.5 rounded text-center leading-none">✓ Fulfilled</span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-[10px] uppercase font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded text-center leading-none">⏳ Pending</span>
-                        )}
-                      </div>
-                      {c.fulfilled_by_document_id ? (
-                        <div className="text-xs text-gray-600 flex items-center justify-between mt-1">
-                          <span className="truncate max-w-[200px]" title={c.fulfilling_document_title}>Via: {c.fulfilling_document_title}</span>
-                          <button 
-                            onClick={(e) => {
-                              const fp = c.fulfilling_file_path.replace(/\\/g, '/');
-                              const targetUrl = buildFileUrl(fp);
-                              handleDownload(e, targetUrl, c.fulfilling_document_title);
-                            }}
-                            className="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-2 py-1 rounded font-semibold transition-colors"
-                          >
-                            ⬇ View File
-                          </button>
-                        </div>
-                      ) : (
-                        <p className="text-xs text-gray-500 italic mt-1">Applicant must submit a separate document for this workflow.</p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Progress Tracker Block */}
-            {progressSteps.length > 0 && (
-              <div className="flex flex-col bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
-                <h3 className="text-sm font-bold text-gray-700 uppercase tracking-wider mb-4 border-b pb-2">Document Progress Tracker</h3>
-                <div className="relative">
-                  {/* Vertical Line */}
-                  <div className="absolute left-3.5 top-2 bottom-2 w-0.5 bg-gray-200"></div>
-                  
-                  <div className="space-y-4 relative">
-                    {progressSteps.map((step, idx) => {
-                      if (step.type === 'condition_note') {
-                        return (
-                          <div key={idx} className="flex items-center gap-3 pl-10 opacity-60">
-                            <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
-                            <span className="text-xs italic text-gray-500">{step.label}</span>
-                          </div>
-                        );
-                      }
-
-                      const status = getStepStatus(step);
-                      const isParallel = step.type === 'parallel_group';
-                      const approvals = isParallel ? history.filter(h => h.node_id === step.id && h.status === 'Approved').length : 0;
-                      
-                      let circleColor = 'border-gray-300 bg-white';
-                      let icon = <div className="w-2.5 h-2.5 rounded-full bg-gray-300"></div>;
-                      let textColor = 'text-gray-500';
-                      let labelPrefix = '';
-
-                      if (status === 'completed') {
-                        circleColor = 'border-green-500 bg-green-50';
-                        icon = <svg className="w-4 h-4 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>;
-                        textColor = 'text-gray-800 font-bold';
-                      } else if (status === 'current') {
-                        circleColor = 'border-blue-500 bg-blue-50';
-                        icon = <div className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse"></div>;
-                        textColor = 'text-blue-800 font-bold';
-                        labelPrefix = '⏳ Pending: ';
-                      } else if (status === 'rejected') {
-                        circleColor = 'border-red-500 bg-red-50';
-                        icon = <svg className="w-4 h-4 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M6 18L18 6M6 6l12 12" /></svg>;
-                        textColor = 'text-red-800 font-bold';
-                        labelPrefix = '❌ Rejected: ';
-                      }
-
-                      return (
-                        <div key={idx} className="flex items-start gap-4 relative">
-                          <div className={`w-7 h-7 rounded-full border-2 flex items-center justify-center bg-white z-10 shrink-0 mt-0.5 ${circleColor}`}>
-                            {icon}
-                          </div>
-                          <div className={`flex flex-col ${status === 'future' ? 'opacity-70' : ''}`}>
-                            <span className={`text-sm ${textColor}`}>
-                              {labelPrefix}{step.label}
-                            </span>
-                            {isParallel && (
-                              <div className="flex flex-col mt-0.5">
-                                <span className="text-xs text-gray-500 font-semibold">
-                                  {approvals} of {step.totalNeeded} Approvers signed off
-                                </span>
-                                {step.subLabels && step.subLabels.length > 0 && (
-                                  <ul className="text-[11px] text-gray-400 list-disc list-inside mt-1">
-                                    {step.subLabels.map((sl, i) => (
-                                      <li key={i}>{sl}</li>
-                                    ))}
-                                  </ul>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Document History Timeline */}
-            <div className="flex-grow flex flex-col">
-              <div className="flex justify-between items-center mb-4 border-b pb-2">
-                <h3 className="text-sm font-bold text-gray-700 uppercase tracking-wider">Approval History</h3>
-                <button onClick={verifyChain} className="text-xs bg-indigo-50 text-indigo-700 px-3 py-1.5 rounded-lg hover:bg-indigo-100 font-bold transition-colors border border-indigo-200 shadow-sm flex items-center gap-1">
-                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
-                  Verify Integrity
-                </button>
-              </div>
-              
-              {isLoading ? (
-                <p className="text-sm text-gray-500">Loading timeline...</p>
-              ) : history.length === 0 ? (
-                <p className="text-sm text-gray-500 italic">No actions have been taken on this document yet.</p>
               ) : (
-                <div className="space-y-6 pl-2 border-l-2 border-indigo-100 ml-2">
-                  {history.map((entry, index) => (
-                    <div key={index} className="relative pl-6">
-                      <span className={`absolute -left-[9px] top-1 w-4 h-4 rounded-full border-2 border-white ${entry.status === 'Approved' ? 'bg-green-500' : entry.status === 'Rejected' ? 'bg-red-500' : 'bg-gray-400'}`}></span>
-                      <div className="flex flex-col">
-                        <span className="text-xs text-gray-500 font-medium">{new Date(entry.created_at).toLocaleString()}</span>
-                        <span className="text-sm font-bold text-gray-800">
-                          {entry.status} by {entry.approver_name}
-                        </span>
-                        {(entry.outcome || (Array.isArray(entry.checklist_confirmed) && entry.checklist_confirmed.length > 0)) && (
-                          <div className="mt-1 flex flex-wrap gap-1.5">
-                            {entry.outcome && <span className="text-xs font-semibold bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded">Outcome: {entry.outcome}</span>}
-                            {Array.isArray(entry.checklist_confirmed) && entry.checklist_confirmed.length > 0 && (
-                              <span className="text-xs font-semibold bg-green-50 text-green-700 px-2 py-0.5 rounded" title={entry.checklist_confirmed.join('\n')}>
-                                ✓ {entry.checklist_confirmed.length} check{entry.checklist_confirmed.length > 1 ? 's' : ''} confirmed
-                              </span>
-                            )}
-                          </div>
-                        )}
-                        {entry.comments && (
-                          <div className={`mt-1 text-sm p-2 rounded ${entry.status === 'Rejected' ? 'bg-red-50 text-red-700' : 'bg-gray-50 text-gray-700 border border-gray-100'}`}>
-                            "{entry.comments}"
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <div className="flex items-center justify-center h-full text-sm text-gray-500">This file can't be shown here. Download it to view it.</div>
               )}
             </div>
+            <div className="flex justify-end pt-3 -mb-1">
+              <Button size="sm" variant="ghost" icon="expand" onClick={toggleFullScreen}>Full screen</Button>
+            </div>
+          </div>
 
-            {/* Attachments Section */}
-            {(attachments.length > 0 || isAssignee || isAdmin) && (
-              <div className="flex flex-col mt-6 border-t pt-4">
-                <h3 className="text-sm font-bold text-gray-700 uppercase tracking-wider mb-2 border-b pb-2">Attachments</h3>
-                
-                {attachments.length > 0 && (
-                  <div className="space-y-2 mb-4">
-                    {attachments.map(att => (
-                      <div key={att.id} className="flex flex-col bg-gray-50 p-2 rounded border border-gray-200">
-                        <div className="flex justify-between items-center">
-                          <span className="text-sm font-bold">{att.file_name}</span>
-                          <button 
-                            onClick={(e) => {
-                              const fp = att.file_path.replace(/\\/g, '/');
-                              const targetUrl = buildFileUrl(fp);
-                              handleDownload(e, targetUrl, att.file_name);
-                            }}
-                            className="text-xs bg-indigo-100 text-indigo-700 px-2 py-1 rounded hover:bg-indigo-200"
-                          >
-                            Download
-                          </button>
+          {/* Where it stands and what happened to it */}
+          <div className="flex-1 min-w-0 lg:overflow-y-auto px-5 sm:px-7 py-6">
+
+            {progressSteps.length > 0 && (
+              <Section title="Progress">
+                <ol>
+                  {progressSteps.map((step, idx) => {
+                    const last = idx === progressSteps.length - 1;
+                    const line = !last && <span className="absolute left-[11px] top-7 bottom-1 w-px bg-gray-300" aria-hidden="true" />;
+                    if (step.type === 'condition_note') {
+                      return (
+                        <li key={idx} className="relative flex gap-3.5 pb-4 last:pb-0">
+                          {line}
+                          <span className="w-[23px] flex justify-center shrink-0 pt-0.5"><Icon name="branch" className="w-4 h-4 text-gray-400" /></span>
+                          <span className="text-sm text-gray-500 leading-[23px]">{step.label}</span>
+                        </li>
+                      );
+                    }
+                    const status = getStepStatus(step);
+                    const look = STEP_LOOK[status];
+                    const isParallel = step.type === 'parallel_group';
+                    const approvals = isParallel ? history.filter(h => h.node_id === step.id && h.status === 'Approved').length : 0;
+                    return (
+                      <li key={idx} className="relative flex gap-3.5 pb-4 last:pb-0" aria-current={status === 'current' ? 'step' : undefined}>
+                        {line}
+                        <span className={`w-[23px] h-[23px] rounded-full flex items-center justify-center shrink-0 ${look.circle}`}>
+                          {look.icon ? <Icon name={look.icon} className="w-3.5 h-3.5" strokeWidth={2.5} /> : status === 'current' && <span className="w-2 h-2 rounded-full bg-brand-500" />}
+                        </span>
+                        <div className="min-w-0">
+                          <p className={`text-sm leading-[23px] ${look.text}`}>{step.label}</p>
+                          {(isParallel || look.note) && (
+                            <p className="text-[13px] text-gray-500">
+                              {isParallel ? `${approvals} of ${step.totalNeeded} signed: ${step.subLabels.join(', ')}` : look.note}
+                            </p>
+                          )}
                         </div>
-                        {att.description && <span className="text-xs text-gray-600 mt-1">{att.description}</span>}
-                        <span className="text-[10px] text-gray-400 mt-1">Uploaded by {att.uploaded_by_name} on {new Date(att.created_at).toLocaleString()}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {(isAssignee) && (
-                  <div className="bg-gray-50 p-3 rounded border border-gray-200">
-                    <h4 className="text-xs font-bold text-gray-600 uppercase mb-2">Attach Supporting File (PDF only, max 10 MB)</h4>
-                    <div className="flex flex-col gap-2">
-                      <input 
-                        type="file" 
-                        accept=".pdf,application/pdf"
-                        onChange={(e) => setAttachFile(e.target.files[0])} 
-                        className="text-sm text-gray-600"
-                      />
-                      <input 
-                        type="text" 
-                        placeholder="Description (optional)" 
-                        value={attachDesc} 
-                        onChange={e => setAttachDesc(e.target.value)} 
-                        className="p-2 border border-gray-300 rounded text-sm w-full"
-                      />
-                      <button 
-                        onClick={handleAttach}
-                        disabled={!attachFile || isAttaching}
-                        className={`py-1.5 rounded text-sm font-bold text-white transition-colors ${attachFile && !isAttaching ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-gray-400 cursor-not-allowed'}`}
-                      >
-                        {isAttaching ? 'Uploading...' : 'Upload Attachment'}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </Section>
             )}
 
-            {/* Verification Links Section (Only Submitter or Admin) */}
-            {(document.submitter_id === user?.id || isAdmin) && (
-              <div className="flex flex-col mt-6 border-t pt-4">
-                <div className="flex justify-between items-center mb-3 border-b pb-2">
-                  <h3 className="text-sm font-bold text-gray-700 uppercase tracking-wider flex items-center gap-2">
-                    <svg className="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" /></svg>
-                    Public Verification Links
-                  </h3>
-                  <button 
-                    onClick={() => setShowVerificationLinksSection(!showVerificationLinksSection)}
-                    className="text-xs font-bold text-indigo-600 hover:text-indigo-800 transition-colors"
-                  >
-                    {showVerificationLinksSection ? 'Hide' : 'Manage Links'}
-                  </button>
-                </div>
+            {clearances.length > 0 && (
+              <Section title="Required clearances" action={<span className="text-sm text-gray-500">{clearancesDone} of {clearances.length} done</span>}>
+                <ul className="border border-line rounded-lg divide-y divide-line">
+                  {clearances.map((c, idx) => (
+                    <li key={idx} className="px-4 py-3 flex items-center gap-3">
+                      <Icon name={c.fulfilled_by_document_id ? 'check' : 'clock'} className={`w-[18px] h-[18px] ${c.fulfilled_by_document_id ? 'text-green-600' : 'text-amber-600'}`} strokeWidth={1.8} />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium">{c.required_workflow_name}</p>
+                        <p className="text-[13px] text-gray-500 truncate">{c.fulfilled_by_document_id ? c.fulfilling_document_title : 'Waiting for a separate request to this service'}</p>
+                      </div>
+                      {c.fulfilled_by_document_id && <TextButton onClick={(e) => downloadStored(e, c.fulfilling_file_path, c.fulfilling_document_title)}>Download</TextButton>}
+                    </li>
+                  ))}
+                </ul>
+              </Section>
+            )}
 
-                {showVerificationLinksSection && (
-                  <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 mb-4">
-                    <h4 className="text-xs font-bold text-gray-800 mb-2 uppercase">Generate New Link</h4>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2 mb-3">
-                      <input 
-                        type="text" 
-                        placeholder="Purpose (e.g., HR Verification)" 
-                        value={newLinkPurpose} 
-                        onChange={e => setNewLinkPurpose(e.target.value)} 
-                        className="p-2 text-sm border border-gray-300 rounded focus:ring-2 focus:ring-indigo-500 outline-none"
-                      />
-                      <input 
-                        type="number" 
-                        min="1"
-                        placeholder="Expires in days (optional)" 
-                        value={newLinkExpiryDays} 
-                        onChange={e => setNewLinkExpiryDays(e.target.value)} 
-                        className="p-2 text-sm border border-gray-300 rounded focus:ring-2 focus:ring-indigo-500 outline-none"
-                      />
-                      <input 
-                        type="number" 
-                        min="1"
-                        placeholder="Max uses (optional)" 
-                        value={newLinkMaxUses} 
-                        onChange={e => setNewLinkMaxUses(e.target.value)} 
-                        className="p-2 text-sm border border-gray-300 rounded focus:ring-2 focus:ring-indigo-500 outline-none"
-                      />
-                    </div>
-                    <button 
-                      onClick={async () => {
-                        setIsGeneratingLink(true);
-                        try {
-                          await api.post(`/documents/${document.id}/verification-link`, {
-                            purpose: newLinkPurpose,
-                            expires_in_days: newLinkExpiryDays,
-                            max_uses: newLinkMaxUses
-                          });
-                          showToast('success', 'Verification link generated!');
-                          setNewLinkPurpose('');
-                          setNewLinkExpiryDays('');
-                          setNewLinkMaxUses('');
-                          
-                          // Refresh links
-                          const vRes = await api.get(`/documents/${document.id}/verification-links`);
-                          setVerificationLinks(vRes.data);
-                        } catch (err) {
-                          showToast('error', err.response?.data?.message || 'Failed to generate link');
-                        } finally {
-                          setIsGeneratingLink(false);
-                        }
-                      }}
-                      disabled={isGeneratingLink}
-                      className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded text-sm font-bold shadow-sm transition-colors disabled:opacity-50"
-                    >
-                      {isGeneratingLink ? 'Generating...' : 'Generate Magic Link'}
-                    </button>
-
-                    {verificationLinks.length > 0 && (
-                      <div className="mt-6">
-                        <h4 className="text-xs font-bold text-gray-600 mb-2 uppercase border-b pb-1">Active Links</h4>
-                        <div className="space-y-3">
-                          {verificationLinks.map(link => (
-                            <div key={link.id} className={`p-3 rounded-lg border ${link.is_revoked ? 'bg-red-50 border-red-200 opacity-70' : 'bg-white border-gray-200 shadow-sm'}`}>
-                              <div className="flex justify-between items-start mb-2">
-                                <div>
-                                  <span className="text-sm font-bold text-gray-800 block">{link.purpose || 'No Purpose Specified'}</span>
-                                  <span className="text-[10px] text-gray-500 font-mono mt-1 block">Created: {new Date(link.created_at).toLocaleString()}</span>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                  <span className="text-xs font-bold text-gray-600 bg-gray-100 px-2 py-1 rounded">Uses: {link.access_count} / {link.max_uses || '∞'}</span>
-                                  {!link.is_revoked && (
-                                    <button 
-                                      onClick={async () => {
-                                        if(window.confirm('Revoke this link? It will no longer work.')) {
-                                          try {
-                                            await api.patch(`/documents/verification-links/${link.id}/revoke`);
-                                            const vRes = await api.get(`/documents/${document.id}/verification-links`);
-                                            setVerificationLinks(vRes.data);
-                                            showToast('success', 'Link revoked.');
-                                          } catch(e) {
-                                            showToast('error', 'Failed to revoke link.');
-                                          }
-                                        }
-                                      }}
-                                      className="text-xs bg-red-100 text-red-700 hover:bg-red-200 px-2 py-1 rounded font-bold transition-colors"
-                                    >
-                                      Revoke
-                                    </button>
-                                  )}
-                                  {link.is_revoked && <span className="text-xs font-bold text-red-700 bg-red-100 px-2 py-1 rounded">Revoked</span>}
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                <input 
-                                  readOnly 
-                                  value={link.url} 
-                                  className={`flex-grow p-1.5 text-[11px] font-mono border rounded outline-none ${link.is_revoked ? 'bg-red-50 border-red-200 text-red-500' : 'bg-gray-50 border-gray-300 text-gray-700'}`}
-                                />
-                                {!link.is_revoked && (
-                                  <button 
-                                    onClick={() => {
-                                      navigator.clipboard.writeText(link.url);
-                                      showToast('success', 'Copied to clipboard!');
-                                    }}
-                                    className="bg-gray-200 hover:bg-gray-300 text-gray-800 p-1.5 rounded transition-colors"
-                                    title="Copy to clipboard"
-                                  >
-                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          ))}
+            <Section title="Approval history" action={<Button size="sm" variant="secondary" icon="shield" onClick={verifyChain}>Verify integrity</Button>}>
+              {isLoading ? <p className="text-sm text-gray-500">Loading…</p> : history.length === 0 ? (
+                <p className="text-sm text-gray-500">Nobody has acted on this document yet.</p>
+              ) : (
+                <ol className="space-y-5">
+                  {history.map((entry, index) => {
+                    const checks = Array.isArray(entry.checklist_confirmed) ? entry.checklist_confirmed : [];
+                    return (
+                      <li key={index}>
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                          <p className="text-sm text-gray-900">
+                            <span className="font-medium">{entry.approver_name}</span>{' '}
+                            <span className={entry.status === 'Rejected' ? 'text-red-700' : 'text-gray-500'}>{String(entry.status).toLowerCase()}</span>
+                          </p>
+                          <span className="text-[13px] text-gray-500 tabular-nums">{formatDateTime(entry.created_at)}</span>
                         </div>
+                        {entry.comments && <p className="text-sm text-gray-700 mt-1">{entry.comments}</p>}
+                        {(entry.outcome || checks.length > 0) && (
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {entry.outcome && <Badge tone="brand">Outcome: {entry.outcome}</Badge>}
+                            {checks.length > 0 && <Badge title={checks.join('\n')}>{checks.length} {checks.length > 1 ? 'checks' : 'check'} confirmed</Badge>}
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </Section>
+
+            {(attachments.length > 0 || isAssignee) && (
+              <Section title="Attachments">
+                {attachments.length > 0 && (
+                  <ul className="border border-line rounded-lg divide-y divide-line mb-4">
+                    {attachments.map(att => (
+                      <li key={att.id} className="px-4 py-3 flex items-center gap-3">
+                        <Icon name="document" className="w-[18px] h-[18px] text-gray-400" />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium truncate">{att.file_name}</p>
+                          <p className="text-[13px] text-gray-500">{att.description && <>{att.description} · </>}{att.uploaded_by_name}, {formatDate(att.created_at)}</p>
+                        </div>
+                        <TextButton onClick={(e) => downloadStored(e, att.file_path, att.file_name)}>Download</TextButton>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {isAssignee && (
+                  <div className="space-y-3">
+                    <FilePicker file={attachFile} onChange={setAttachFile} accept=".pdf,application/pdf" hint="Supporting PDF, up to 10 MB" />
+                    {attachFile && (
+                      <div className="flex gap-2">
+                        <input type="text" placeholder="Description (optional)" aria-label="Description" value={attachDesc} onChange={e => setAttachDesc(e.target.value)} className="field" />
+                        <Button onClick={handleAttach} disabled={isAttaching}>{isAttaching ? 'Uploading…' : 'Attach'}</Button>
                       </div>
                     )}
                   </div>
                 )}
-              </div>
+              </Section>
             )}
 
-            {/* Version History Section */}
-            {versions.length > 0 && (
-              <div className="flex flex-col mt-6 border-t pt-4">
-                <h3 className="text-sm font-bold text-gray-700 uppercase tracking-wider mb-3 border-b pb-2 flex items-center gap-2">
-                  <span>📋</span> Version History
-                  <span className="ml-auto text-xs font-semibold bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full">{versions.length} saved version{versions.length > 1 ? 's' : ''}</span>
-                </h3>
-                <div className="space-y-3 pl-2 border-l-2 border-amber-200 ml-2">
-                  {versions.map((ver, idx) => {
-                    const verPath = ver.file_path?.replace(/\\/g, '/');
-                    const verUrl = verPath ? buildFileUrl(verPath) : null;
-                    return (
-                      <div key={ver.id} className="relative pl-6">
-                        <span className="absolute -left-[9px] top-1 w-4 h-4 rounded-full border-2 border-white bg-amber-400"></span>
-                        <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-                          <div className="flex items-center justify-between gap-2 mb-1">
-                            <span className="text-xs font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded">Version {ver.version_number}</span>
-                            <span className="text-xs text-gray-400">{new Date(ver.created_at).toLocaleDateString()}</span>
-                          </div>
-                          {ver.rejection_reason && (
-                            <div className="mt-1.5 text-xs bg-red-50 border border-red-100 text-red-700 px-2 py-1.5 rounded">
-                              <span className="font-bold">Rejection reason:</span> "{ver.rejection_reason}"
+            {(document.submitter_id === user?.id || isAdmin) && (
+              <Section title="Verification links" action={<TextButton onClick={() => setShowVerificationLinksSection(!showVerificationLinksSection)}>{showVerificationLinksSection ? 'Hide' : 'Manage links'}</TextButton>}>
+                <p className="text-sm text-gray-500 text-pretty">Share a link so anyone, such as an employer, can confirm this document is authentic.</p>
+                {showVerificationLinksSection && (
+                  <div className="mt-4 space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <input type="text" placeholder="Purpose, e.g. job application" aria-label="Purpose" value={newLinkPurpose} onChange={e => setNewLinkPurpose(e.target.value)} className="field sm:col-span-2" />
+                      <input type="number" min="1" placeholder="Expires after (days)" aria-label="Expires after, in days" value={newLinkExpiryDays} onChange={e => setNewLinkExpiryDays(e.target.value)} className="field" />
+                      <input type="number" min="1" placeholder="Maximum uses" aria-label="Maximum uses" value={newLinkMaxUses} onChange={e => setNewLinkMaxUses(e.target.value)} className="field" />
+                    </div>
+                    <Button onClick={generateLink} disabled={isGeneratingLink}>{isGeneratingLink ? 'Creating…' : 'Create link'}</Button>
+                    {verificationLinks.length > 0 && (
+                      <ul className="border border-line rounded-lg divide-y divide-line">
+                        {verificationLinks.map(link => (
+                          <li key={link.id} className={`px-4 py-3 ${link.is_revoked ? 'text-gray-500' : ''}`}>
+                            <div className="flex items-center justify-between gap-3">
+                              <p className="text-sm font-medium truncate">{link.purpose || 'No purpose given'}</p>
+                              {link.is_revoked ? <Badge tone="red">Revoked</Badge> : <TextButton tone="red" onClick={() => revokeLink(link)}>Revoke</TextButton>}
                             </div>
-                          )}
-                          {verUrl && (
-                            <button
-                              onClick={(e) => handleDownload(e, verUrl, `${document.title}_v${ver.version_number}`)}
-                              className="mt-2 text-xs bg-white border border-amber-300 text-amber-700 px-2.5 py-1 rounded hover:bg-amber-100 font-semibold transition-colors flex items-center gap-1"
-                            >
-                              ⬇ Download v{ver.version_number}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                  {/* Current Version indicator */}
-                  <div className="relative pl-6">
-                    <span className="absolute -left-[9px] top-1 w-4 h-4 rounded-full border-2 border-white bg-blue-500"></span>
-                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-blue-800 bg-blue-100 px-2 py-0.5 rounded">Version {versions.length + 1} (Current)</span>
-                        <span className="text-xs text-gray-400">{new Date(document.updated_at || document.created_at).toLocaleDateString()}</span>
-                      </div>
-                      <p className="text-xs text-blue-600 mt-1">This is the active version of the document.</p>
-                    </div>
+                            <p className="text-[13px] text-gray-500 mt-0.5">Created {formatDate(link.created_at)} · Used {link.access_count}{link.max_uses ? ` of ${link.max_uses}` : ''} {link.access_count === 1 && !link.max_uses ? 'time' : 'times'}</p>
+                            {!link.is_revoked && (
+                              <div className="flex items-center gap-1 mt-2">
+                                <input readOnly value={link.url} aria-label="Link" onFocus={(e) => e.target.select()} className="field-sm flex-1 min-w-0 font-mono" />
+                                <IconButton icon="copy" label="Copy link" onClick={() => { navigator.clipboard.writeText(link.url); showToast('success', 'Link copied.'); }} />
+                              </div>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
-                </div>
-              </div>
+                )}
+              </Section>
             )}
 
-            {/* Tag History Section */}
-            {tagHistory.length > 0 && (
-              <div className="flex flex-col mt-6 border-t pt-4">
-                <h3 className="text-sm font-bold text-gray-700 uppercase tracking-wider mb-3 border-b pb-2 flex items-center gap-2">
-                  Outcomes
-                  <span className="ml-auto text-xs font-semibold bg-green-100 text-green-700 px-2 py-0.5 rounded-full">{tagHistory.length} recorded</span>
-                </h3>
-                <div className="space-y-3 pl-2 border-l-2 border-green-200 ml-2">
-                  {tagHistory.map((tagObj) => (
-                    <div key={tagObj.id} className="relative pl-6">
-                      <span className="absolute -left-[9px] top-1 w-4 h-4 rounded-full border-2 border-white bg-green-400"></span>
-                      <div className="bg-green-50 border border-green-200 rounded-lg p-3">
-                        <div className="flex items-center justify-between gap-2 mb-1">
-                          <span className="text-xs font-bold text-green-800 bg-green-100 px-2 py-0.5 rounded">"{tagObj.tag}"</span>
-                          <span className="text-xs text-gray-400">{new Date(tagObj.created_at).toLocaleString()}</span>
-                        </div>
-                        <p className="text-xs text-green-700 mt-1">
-                          Chosen by <span className="font-semibold">{tagObj.applied_by || 'the submitter'}</span>
-                          {stepLabel(tagObj.node_id) && <> at <span className="font-semibold">{stepLabel(tagObj.node_id)}</span></>}
-                        </p>
+            {versions.length > 0 && (
+              <Section title="Versions">
+                <ul className="border border-line rounded-lg divide-y divide-line">
+                  <li className="px-4 py-3 flex items-center justify-between gap-3">
+                    <p className="text-sm font-medium">Version {versions.length + 1} <span className="font-normal text-gray-500">current</span></p>
+                    <span className="text-[13px] text-gray-500">{formatDate(document.updated_at || document.created_at)}</span>
+                  </li>
+                  {[...versions].sort((a, b) => b.version_number - a.version_number).map((ver) => (
+                    <li key={ver.id} className="px-4 py-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="text-sm font-medium">Version {ver.version_number}</p>
+                        <span className="flex items-center gap-4">
+                          {ver.file_path && <TextButton onClick={(e) => downloadStored(e, ver.file_path, `${document.title}_v${ver.version_number}`)}>Download</TextButton>}
+                          <span className="text-[13px] text-gray-500">{formatDate(ver.created_at)}</span>
+                        </span>
                       </div>
-                    </div>
+                      {ver.rejection_reason && <p className="text-sm text-gray-700 mt-1"><span className="text-red-700">Rejected:</span> {ver.rejection_reason}</p>}
+                    </li>
                   ))}
-                </div>
-              </div>
+                </ul>
+              </Section>
             )}
 
+            {tagHistory.length > 0 && (
+              <Section title="Outcomes">
+                <ul className="space-y-3">
+                  {tagHistory.map((t) => (
+                    <li key={t.id} className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
+                      <p><span className="font-medium">{t.tag}</span> <span className="text-gray-500">chosen by {t.applied_by || 'the submitter'}{stepLabel(t.node_id) && ` at ${stepLabel(t.node_id)}`}</span></p>
+                      <span className="text-[13px] text-gray-500 tabular-nums">{formatDateTime(t.created_at)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </Section>
+            )}
+
+            <Section title="Text in this document">
+              <p className="text-sm leading-6 text-gray-600 whitespace-pre-line max-h-40 overflow-y-auto">{(document.extracted_text || '').trim() || 'No text was found in this document.'}</p>
+            </Section>
           </div>
         </div>
       </div>
 
-      {/* Verification Modal */}
       {showVerifyModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center p-4 z-[70]">
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col">
-            <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex justify-between items-center">
-              <h3 className="text-lg font-bold text-gray-800 flex items-center gap-2">
-                <svg className="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
-                Cryptographic Integrity Verification
-              </h3>
-              <button onClick={() => setShowVerifyModal(false)} className="text-gray-400 hover:text-red-600 font-bold text-2xl leading-none">&times;</button>
-            </div>
-            
-            <div className="p-6 overflow-y-auto max-h-[70vh]">
-              {isVerifying ? (
-                <div className="flex flex-col items-center justify-center py-10">
-                  <div className="w-10 h-10 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mb-4"></div>
-                  <p className="text-gray-600 font-medium">Verifying hash chain...</p>
-                </div>
-              ) : chainVerification ? (
-                <div className="space-y-6">
-                  <div className={`p-4 rounded-lg border flex items-start gap-4 ${chainVerification.chain_valid ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
-                    <div className={`p-2 rounded-full ${chainVerification.chain_valid ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600'}`}>
-                      {chainVerification.chain_valid ? (
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
-                      ) : (
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-                      )}
-                    </div>
-                    <div>
-                      <h4 className={`text-lg font-bold ${chainVerification.chain_valid ? 'text-green-800' : 'text-red-800'}`}>
-                        {chainVerification.chain_valid ? 'Verification Passed' : 'Verification Failed'}
-                      </h4>
-                      <p className={`text-sm mt-1 ${chainVerification.chain_valid ? 'text-green-700' : 'text-red-700'}`}>
-                        {chainVerification.chain_valid 
-                          ? 'The document and its entire approval history are cryptographically sound. No tampering detected.'
-                          : 'The approval chain has been compromised. Hashes or signatures do not match the expected values.'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div>
-                    <h4 className="text-sm font-bold text-gray-700 uppercase tracking-wider mb-3 border-b pb-2">Detailed Hash Chain</h4>
-                    {chainVerification.file_intact !== null && chainVerification.file_intact !== undefined && (
-                      <div className={`mb-3 flex items-center gap-2 text-xs font-medium px-3 py-2 rounded-lg border ${chainVerification.file_intact ? 'bg-green-50 border-green-200 text-green-700' : 'bg-amber-50 border-amber-200 text-amber-700'}`}>
-                        {chainVerification.file_intact ? '✓ The file on record is exactly the one that was approved.' : '⚠ The file has changed since it was last approved (for example, it was resubmitted).'}
+        <Modal size="lg" title="Document integrity" subtitle="Every approval is signed and linked to the one before it." onClose={() => setShowVerifyModal(false)}
+          footer={<Button variant="secondary" onClick={() => setShowVerifyModal(false)}>Close</Button>}>
+          {isVerifying ? <Loading>Checking each signature…</Loading> : chainVerification ? (
+            <div className="space-y-5">
+              <Notice type={chainVerification.chain_valid ? 'success' : 'error'}>
+                <p className="font-medium">{chainVerification.chain_valid ? 'No tampering found' : 'The approval records do not match'}</p>
+                <p className="mt-0.5">
+                  {chainVerification.chain_valid
+                    ? 'Every approval matches its signature and follows on from the one before.'
+                    : 'At least one signature or link differs from what was recorded. The history may have been altered.'}
+                </p>
+              </Notice>
+              {chainVerification.file_intact !== null && chainVerification.file_intact !== undefined && (
+                <Notice type={chainVerification.file_intact ? 'success' : 'warning'}>
+                  {chainVerification.file_intact ? 'The file on record is exactly the one that was approved.' : 'The file has changed since it was last approved (for example, it was resubmitted).'}
+                </Notice>
+              )}
+              {chainVerification.approvals.length === 0 ? <p className="text-sm text-gray-500">No approvals recorded yet.</p> : (
+                <ol className="border border-line rounded-lg divide-y divide-line">
+                  {chainVerification.approvals.map((app, idx) => (
+                    <li key={idx} className="px-4 py-3">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                        <p className="text-sm font-medium">{app.order}. {app.status} <span className="font-normal text-gray-500">by user #{app.approver_id}</span></p>
+                        <span className="text-[13px] text-gray-500 tabular-nums">{formatDateTime(app.timestamp)}</span>
                       </div>
-                    )}
-                    <div className="space-y-3">
-                      {chainVerification.approvals.map((app, idx) => (
-                        <div key={idx} className="bg-white border border-gray-200 p-4 rounded-lg shadow-sm">
-                          <div className="flex justify-between items-start mb-2">
-                            <span className="text-sm font-bold text-gray-800">Record {app.order} · {app.status} (user #{app.approver_id})</span>
-                            <span className="text-xs text-gray-500">{new Date(app.timestamp).toLocaleString()}</span>
-                          </div>
-                          {app.signed ? (
-                            <div className="grid grid-cols-2 gap-4 mt-3">
-                              <div className="flex items-center gap-2">
-                                {app.signature_valid ? <span className="text-green-500 font-bold">✓</span> : <span className="text-red-500 font-bold">✗</span>}
-                                <span className="text-xs text-gray-600">HMAC signature</span>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                {app.link_valid ? <span className="text-green-500 font-bold">✓</span> : <span className="text-red-500 font-bold">✗</span>}
-                                <span className="text-xs text-gray-600">Linked to previous approval</span>
-                              </div>
-                            </div>
-                          ) : (
-                            <p className="text-xs text-gray-500 mt-2">Not a signed approval (rejections and escalations are logged, not signed).</p>
-                          )}
+                      {app.signed ? (
+                        <div className="flex flex-wrap gap-x-6 gap-y-1 mt-1.5">
+                          {[[app.signature_valid, 'Signature matches', 'Signature does not match'], [app.link_valid, 'Linked to the previous approval', 'Link to the previous approval is broken']].map(([ok, yes, no]) => (
+                            <span key={yes} className={`flex items-center gap-1.5 text-[13px] ${ok ? 'text-gray-600' : 'text-red-700'}`}>
+                              <Icon name={ok ? 'check' : 'close'} className={`w-4 h-4 ${ok ? 'text-green-600' : 'text-red-600'}`} strokeWidth={2} />{ok ? yes : no}
+                            </span>
+                          ))}
                         </div>
-                      ))}
-                      {chainVerification.approvals.length === 0 && (
-                        <p className="text-sm text-gray-500 italic">No approvals recorded yet.</p>
+                      ) : (
+                        <p className="text-[13px] text-gray-500 mt-1">Logged but not signed, as with rejections and escalations.</p>
                       )}
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="text-red-500 text-center">Failed to load verification data.</div>
+                    </li>
+                  ))}
+                </ol>
               )}
             </div>
-            <div className="px-6 py-4 border-t border-gray-200 bg-gray-50 flex justify-end">
-              <button onClick={() => setShowVerifyModal(false)} className="bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-lg font-bold shadow-sm hover:bg-gray-50 transition-colors">Close</button>
-            </div>
-          </div>
-        </div>
+          ) : <Notice type="error">The check could not be completed.</Notice>}
+        </Modal>
       )}
     </div>
   );

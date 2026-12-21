@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import api from '../../api';
-import { Modal, Button } from '../ui';
+import { Modal, Button, Notice, TextButton } from '../ui';
 
 /**
  * Asks for the admin verification code before a sensitive change (account types,
@@ -43,19 +43,19 @@ const AdminCodeDialog = ({ action, onConfirm, onClose }) => {
   };
 
   return (
-    <Modal title="Confirm it's you" subtitle={action} onClose={onClose}
+    <Modal size="sm" title="Confirm it's you" subtitle={action} onClose={onClose}
       footer={<>
         <Button variant="secondary" onClick={onClose}>Cancel</Button>
         <Button onClick={submit} disabled={code.length !== 6 || busy}>{busy ? 'Checking…' : 'Confirm'}</Button>
       </>}>
       <form onSubmit={submit}>
-        <p className="text-sm text-gray-600 mb-4">{hint}</p>
+        <Notice className="mb-4">{hint}</Notice>
         <input autoFocus inputMode="numeric" placeholder="000000" maxLength={6} value={code}
           onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
           aria-label="Verification code"
-          className="w-full text-center text-3xl tracking-[0.5em] font-mono p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-300 outline-none" />
-        {error && <p className="text-sm text-red-600 mt-3">{error}</p>}
-        <button type="button" onClick={send} className="text-xs text-indigo-600 hover:underline mt-3">Send a new code</button>
+          className="field !h-14 text-center text-2xl font-medium tracking-[0.35em] tabular-nums" />
+        {error && <p className="text-sm text-red-700 mt-3">{error}</p>}
+        <TextButton onClick={send} className="mt-3">Send a new code</TextButton>
       </form>
     </Modal>
   );

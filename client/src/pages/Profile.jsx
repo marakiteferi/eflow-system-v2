@@ -3,6 +3,8 @@ import { AuthContext } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import api from '../api';
 import SignatureCanvas from 'react-signature-canvas';
+import { Button, Card, Field, LogoMark, Modal, Notice, PageHeader, TextButton } from '../components/ui';
+import { accountType } from '../access';
 
 const Profile = () => {
   const { user, logout } = useContext(AuthContext);
@@ -98,203 +100,109 @@ const Profile = () => {
     }
   };
 
-  return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
-      <nav className="bg-white shadow-sm px-6 py-4 flex justify-between items-center border-b border-gray-200">
-        <h1 className="text-2xl font-bold text-indigo-700 cursor-pointer" onClick={() => navigate('/dashboard')}>E-flow</h1>
-        <div className="flex gap-4">
-          <button onClick={() => navigate('/dashboard')} className="text-sm font-medium text-indigo-600 hover:text-indigo-800">Back to Dashboard</button>
-          <button onClick={logout} className="text-sm font-medium text-red-600 hover:text-red-800">Logout</button>
-        </div>
-      </nav>
-
-      <div className="flex-grow flex flex-col md:flex-row items-start justify-center p-4 pt-10 gap-8 max-w-5xl mx-auto w-full">
-
-        {/* CARD 1: ACCOUNT SETTINGS */}
-        <div className="bg-white p-8 rounded-xl shadow-md w-full max-w-md border border-gray-200">
-          <h2 className="text-2xl font-bold text-gray-800 mb-6 text-center">Account Settings</h2>
-
-          {message.text && (
-            <div className={`p-3 rounded mb-4 text-sm font-medium text-center ${message.type === 'error' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>
-              {message.text}
-            </div>
-          )}
-
-          <form onSubmit={handleUpdate} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
-              <input
-                type="text"
-                value={name}
-                readOnly
-                tabIndex="-1"
-                className="w-full px-4 py-2 border border-gray-200 bg-gray-50 text-gray-600 rounded-md cursor-not-allowed pointer-events-none focus:outline-none"
-              />
-            </div>
-
-            <div className="pt-4 border-t border-gray-200 mt-6">
-              <h3 className="text-sm font-bold text-gray-500 uppercase tracking-wider mb-4">Preferences</h3>
-              <div className="flex items-center justify-between">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Email Notifications</label>
-                  <p className="text-xs text-gray-500">Receive an email when you are assigned a document or when your document is approved/rejected.</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setEmailNotifications(!emailNotifications)}
-                  className={`${
-                    emailNotifications ? 'bg-indigo-600' : 'bg-gray-200'
-                  } relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`${
-                      emailNotifications ? 'translate-x-5' : 'translate-x-0'
-                    } pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out`}
-                  />
-                </button>
-              </div>
-            </div>
-
-            <div className="pt-4 border-t border-gray-200 mt-6">
-              <h3 className="text-sm font-bold text-gray-500 uppercase tracking-wider mb-4">Change Password (Optional)</h3>
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Current Password</label>
-                  <input
-                    type="password"
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500"
-                    placeholder="Leave blank to keep current"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">New Password</label>
-                  <input
-                    type="password"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Confirm New Password</label>
-                  <input
-                    type="password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={isLoading}
-              className={`w-full py-2 px-4 rounded-md text-white font-bold mt-6 shadow-sm transition-colors ${isLoading ? 'bg-indigo-400' : 'bg-indigo-600 hover:bg-indigo-700'}`}
-            >
-              {isLoading ? 'Saving...' : 'Save Changes'}
-            </button>
-          </form>
-        </div>
-
-        {/* CARD 2: SIGNATURE (Staff/Admin Only) */}
-        {isStaffOrAdmin && (
-          <div className="bg-white p-8 rounded-xl shadow-md w-full max-w-md border border-gray-200">
-            <h2 className="text-2xl font-bold text-gray-800 mb-2">My Official Signature</h2>
-
-            {savedSignature === null ? (
-              <p className="text-sm text-gray-400">Loading...</p>
-            ) : savedSignature ? (
-              // Signature already registered — display read-only
-              <div>
-                <div className="flex items-center gap-2 mb-3">
-                  <span className="inline-flex items-center gap-1 bg-green-100 text-green-700 text-xs font-bold px-3 py-1 rounded-full">✅ Signature Registered</span>
-                </div>
-                <p className="text-sm text-gray-600 mb-3">
-                  Your signature has been permanently registered and is used automatically on all documents you approve.
-                </p>
-                <div className="border border-gray-200 bg-gray-50 rounded-lg p-3 flex items-center justify-center">
-                  <img src={savedSignature} alt="Registered Signature" className="max-h-28 object-contain" />
-                </div>
-                <div className="mt-4 bg-amber-50 border border-amber-200 rounded-lg p-3">
-                  <p className="text-xs text-amber-800 font-semibold">
-                    ⚠️ For security and consistency, your signature cannot be changed once registered. If you need to update it for a legitimate reason, contact your system administrator.
-                  </p>
-                </div>
-              </div>
-            ) : (
-              // No signature yet — show draw canvas
-              <div>
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4">
-                  <p className="text-sm font-bold text-blue-800 mb-1">⚠️ Important — Read Before Signing</p>
-                  <p className="text-sm text-blue-700">
-                    Your signature will be permanently registered to your account and applied to every document you approve. <strong>It cannot be changed after saving.</strong> Please draw carefully.
-                  </p>
-                </div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Draw your signature below:</label>
-                <div className="border-2 border-dashed border-gray-300 rounded-lg bg-white overflow-hidden">
-                  <SignatureCanvas
-                    penColor="black"
-                    canvasProps={{ className: 'w-full h-36', style: { cursor: 'crosshair' } }}
-                    ref={sigCanvas}
-                  />
-                </div>
-                <div className="flex justify-between items-center mt-2 mb-4">
-                  <button
-                    type="button"
-                    onClick={() => sigCanvas.current.clear()}
-                    className="text-xs text-blue-600 hover:underline font-semibold"
-                  >
-                    Clear Canvas
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleDrawSignatureConfirm}
-                  disabled={isLoading}
-                  className="w-full py-2 px-4 rounded-md text-white font-bold bg-green-600 hover:bg-green-700 transition-colors shadow-sm"
-                >
-                  Review & Register Signature
-                </button>
-              </div>
-            )}
-          </div>
-        )}
+  // One settings group: what it is on the left, its controls on the right
+  const section = (title, text, children) => (
+    <section className="grid grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)] gap-x-12 gap-y-4 py-8 border-t border-line">
+      <div>
+        <h2 className="text-[15px] font-semibold text-gray-900">{title}</h2>
+        <p className="text-sm text-gray-500 mt-1 text-pretty">{text}</p>
       </div>
+      <div className="min-w-0">{children}</div>
+    </section>
+  );
 
-      {/* Confirmation Modal */}
-      {showConfirmModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6">
-            <h3 className="text-xl font-bold text-gray-800 mb-2">Confirm Signature Registration</h3>
-            <p className="text-sm text-red-600 font-semibold mb-4">
-              ⚠️ This action is permanent. Your signature cannot be changed after confirming.
-            </p>
-            <div className="border border-gray-200 rounded-lg bg-gray-50 p-3 mb-4 flex items-center justify-center">
-              <img src={pendingSignature} alt="Preview" className="max-h-28 object-contain" />
-            </div>
-            <p className="text-sm text-gray-600 mb-6">
-              Is this the signature you want to permanently register to your account?
-            </p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => { setShowConfirmModal(false); setPendingSignature(''); }}
-                className="flex-1 py-2 px-4 rounded-md border border-gray-300 text-gray-700 font-bold hover:bg-gray-50"
-              >
-                Go Back & Re-draw
-              </button>
-              <button
-                onClick={handleConfirmSaveSignature}
-                className="flex-1 py-2 px-4 rounded-md bg-green-600 hover:bg-green-700 text-white font-bold shadow-sm"
-              >
-                Yes, Register Permanently
-              </button>
-            </div>
-          </div>
+  return (
+    <div className="min-h-screen">
+      <header className="h-16 px-4 sm:px-8 border-b border-line flex items-center justify-between">
+        <button onClick={() => navigate('/dashboard')} className="flex items-center gap-2.5 text-[15px] font-semibold text-gray-900"><LogoMark /> E-Flow</button>
+        <div className="flex gap-1">
+          <Button variant="ghost" size="sm" icon="back" onClick={() => navigate('/dashboard')}>Dashboard</Button>
+          <Button variant="ghost" size="sm" onClick={logout}>Log out</Button>
         </div>
+      </header>
+
+      <main className="max-w-[880px] mx-auto px-4 sm:px-8 py-10 page-in">
+        <PageHeader title="Account settings" subtitle={`${user?.email || ''}${user?.email ? ' · ' : ''}${accountType(user)}`} />
+        {message.text && <Notice type={message.type} className="mb-6">{message.text}</Notice>}
+
+        <form onSubmit={handleUpdate}>
+          {section('Profile', 'Your name appears on every document you submit or sign.', (
+            <Field label="Full name" hint="An administrator can change this for you.">
+              <input type="text" value={name} disabled className="field" />
+            </Field>
+          ))}
+
+          {section('Email', 'Choose what reaches your inbox.', (
+            <label className="flex items-start justify-between gap-6 cursor-pointer">
+              <span>
+                <span className="block text-sm font-medium text-gray-900">Email notifications</span>
+                <span className="block text-sm text-gray-500 mt-0.5">When a document is assigned to you, or yours is approved or rejected.</span>
+              </span>
+              <span className="relative shrink-0 mt-0.5">
+                <input type="checkbox" className="sr-only peer" checked={emailNotifications} onChange={(e) => setEmailNotifications(e.target.checked)} />
+                <span className="block w-10 h-6 rounded-full bg-gray-300 peer-checked:bg-accent transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-brand-400 peer-focus-visible:ring-offset-2" />
+                <span className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-4" />
+              </span>
+            </label>
+          ))}
+
+          {section('Password', 'Leave these empty to keep your current password.', (
+            <div className="space-y-5">
+              <Field label="Current password">
+                <input type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="field" />
+              </Field>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <Field label="New password">
+                  <input type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="field" />
+                </Field>
+                <Field label="Confirm new password">
+                  <input type="password" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="field" />
+                </Field>
+              </div>
+            </div>
+          ))}
+
+          <div className="flex justify-end pb-8">
+            <Button type="submit" disabled={isLoading}>{isLoading ? 'Saving…' : 'Save changes'}</Button>
+          </div>
+        </form>
+
+        {isStaffOrAdmin && section('Signature', 'Applied to every document you approve. Once registered, it cannot be changed.', (
+          savedSignature === null ? <p className="text-sm text-gray-500">Loading…</p> : savedSignature ? (
+            <>
+              <div className="paper border border-line rounded-xl p-6 flex items-center justify-center">
+                <img src={savedSignature} alt="Your registered signature" className="max-h-28 object-contain" />
+              </div>
+              <p className="text-[13px] text-gray-500 mt-3">Registered. If you need to replace it, contact your administrator.</p>
+            </>
+          ) : (
+            <>
+              <Card className="overflow-hidden">
+                <div className="paper relative">
+                  <SignatureCanvas penColor="black" canvasProps={{ className: 'relative w-full h-44 block', style: { cursor: 'crosshair' } }} ref={sigCanvas} />
+                  <div className="absolute left-6 right-6 bottom-10 border-b border-dashed border-[#c5cdd0] pointer-events-none" aria-hidden="true" />
+                </div>
+              </Card>
+              <div className="flex items-center justify-between gap-3 mt-3">
+                <span className="text-[13px] text-gray-500">Draw with your mouse or finger. <TextButton onClick={() => sigCanvas.current.clear()}>Clear</TextButton></span>
+                <Button type="button" variant="secondary" onClick={handleDrawSignatureConfirm} disabled={isLoading}>Review signature</Button>
+              </div>
+            </>
+          )
+        ))}
+      </main>
+
+      {showConfirmModal && (
+        <Modal size="sm" title="Register this signature?" subtitle="It will be used on every document you approve, and it cannot be changed afterwards."
+          onClose={() => { setShowConfirmModal(false); setPendingSignature(''); }}
+          footer={<>
+            <Button variant="secondary" onClick={() => { setShowConfirmModal(false); setPendingSignature(''); }}>Draw again</Button>
+            <Button onClick={handleConfirmSaveSignature}>Register signature</Button>
+          </>}>
+          <div className="paper border border-line rounded-xl p-6 flex items-center justify-center">
+            <img src={pendingSignature} alt="Your signature" className="max-h-28 object-contain" />
+          </div>
+        </Modal>
       )}
     </div>
   );

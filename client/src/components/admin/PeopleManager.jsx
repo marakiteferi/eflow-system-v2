@@ -2,10 +2,9 @@ import { useState, useEffect, useCallback, useRef, useContext, useMemo } from 'r
 import api from '../../api';
 import { AuthContext } from '../../context/AuthContext';
 import { ACCOUNT_TYPES, PERMISSIONS, isAdministrator } from '../../access';
-import { PageHeader, Card, Modal, Badge, Button, Field, inputClass, EmptyState, Avatar } from '../ui';
+import { PageHeader, Card, Modal, Badge, Button, Field, inputClass, EmptyState, Avatar, FilePicker, Loading, Notice, TextButton } from '../ui';
 import AdminCodeDialog from './AdminCodeDialog';
 
-const TYPE_TONE = { 1: 'blue', 2: 'gray', 3: 'purple' };
 const errorText = (err, fallback) => err.response?.data?.message || fallback;
 
 /** People: every account, with search, filters, add, import, edit, deactivate and departments. */
@@ -88,13 +87,13 @@ const PeopleManager = ({ showToast = () => {} }) => {
       <PageHeader
         title="People"
         subtitle="Everyone who can sign in. Give each person an account type, and give staff only the permissions they need."
-        actions={<Button onClick={() => setEditing({})}>+ Add person</Button>}
+        actions={<Button icon="plus" onClick={() => setEditing({})}>Add person</Button>}
       />
 
-      <div className="flex gap-1 border-b border-gray-200">
+      <div className="flex border-b border-line overflow-x-auto">
         {tabs.map(([id, label]) => (
           <button key={id} onClick={() => setTab(id)}
-            className={`px-4 py-2 text-sm font-semibold border-b-2 -mb-px transition-colors ${tab === id ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>
+            className={`h-10 mr-5 text-sm font-medium border-b-2 -mb-px whitespace-nowrap transition-colors ${tab === id ? 'border-gray-900 text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-900'}`}>
             {label}
           </button>
         ))}
@@ -102,7 +101,7 @@ const PeopleManager = ({ showToast = () => {} }) => {
 
       {tab === 'people' && (
         <>
-          <Card className="p-4 flex flex-col lg:flex-row gap-3">
+          <div className="flex flex-col lg:flex-row gap-3">
             <input value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })}
               placeholder="Search by name or email" aria-label="Search people" className={`${inputClass} lg:flex-1`} />
             <select value={filters.type} onChange={(e) => setFilters({ ...filters, type: e.target.value })} className={`${inputClass} lg:w-44`} aria-label="Account type">
@@ -118,68 +117,68 @@ const PeopleManager = ({ showToast = () => {} }) => {
               <option value="inactive">Deactivated</option>
               <option value="">Everyone</option>
             </select>
-          </Card>
+          </div>
 
           <p className="text-sm text-gray-500">
             {counts.total} {counts.total === 1 ? 'person' : 'people'} · {counts.students} {counts.students === 1 ? 'student' : 'students'} · {counts.staff} staff · {counts.admins} {counts.admins === 1 ? 'administrator' : 'administrators'}
           </p>
 
-          {loading ? <div className="p-8 text-center text-gray-500">Loading people…</div> : people.length === 0 ? (
+          {loading ? <Loading /> : people.length === 0 ? (
             <EmptyState>Nobody matches these filters.</EmptyState>
           ) : (
             <Card className="overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="min-w-full text-sm">
-                  <thead className="bg-gray-50 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                <table className="table-base">
+                  <thead>
                     <tr>
-                      <th className="px-5 py-3">Person</th>
-                      <th className="px-5 py-3">Account type</th>
-                      <th className="px-5 py-3">Offices</th>
-                      <th className="px-5 py-3">Department</th>
-                      <th className="px-5 py-3 text-right">Actions</th>
+                      <th>Person</th>
+                      <th>Account type</th>
+                      <th>Offices</th>
+                      <th>Department</th>
+                      <th><span className="sr-only">Actions</span></th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-100">
+                  <tbody>
                     {people.map((p) => (
-                      <tr key={p.id} className={p.is_active ? 'hover:bg-gray-50' : 'bg-gray-50/60 text-gray-400'}>
-                        <td className="px-5 py-3">
+                      <tr key={p.id} className={p.is_active ? '' : 'opacity-60'}>
+                        <td>
                           <div className="flex items-center gap-3">
                             <Avatar name={p.name} size="sm" />
                             <div className="min-w-0">
-                              <p className="font-semibold text-gray-900 truncate">{p.name} {p.id === user?.id && <span className="text-xs font-normal text-gray-400">(you)</span>}</p>
-                              <p className="text-xs text-gray-500 truncate">{p.email}</p>
+                              <p className="font-medium text-gray-900 truncate">{p.name} {p.id === user?.id && <span className="text-xs font-normal text-gray-400">(you)</span>}</p>
+                              <p className="text-[13px] text-gray-500 truncate">{p.email}</p>
                             </div>
                           </div>
                         </td>
-                        <td className="px-5 py-3">
+                        <td>
                           <div className="flex flex-wrap gap-1 items-center">
-                            <Badge tone={TYPE_TONE[p.role_id]}>{p.account_type}</Badge>
+                            <span className="text-gray-700 mr-1">{p.account_type}</span>
                             {!p.is_active && <Badge tone="red">Deactivated</Badge>}
                             {p.role_id === 2 && p.permissions.map((perm) => (
-                              <Badge key={perm} tone="indigo" title={PERMISSIONS[perm]?.description}>{PERMISSIONS[perm]?.label || perm}</Badge>
+                              <Badge key={perm} title={PERMISSIONS[perm]?.description}>{PERMISSIONS[perm]?.label || perm}</Badge>
                             ))}
                           </div>
                         </td>
-                        <td className="px-5 py-3">
+                        <td>
                           {p.offices.length === 0 ? <span className="text-gray-400">—</span> : (
                             <div className="flex flex-col gap-0.5">
                               {p.offices.map((o) => (
-                                <span key={o.id} className="text-xs">
-                                  <span className="font-semibold text-gray-800">{o.name}</span>
+                                <span key={o.id} className="whitespace-nowrap">
+                                  <span className="text-gray-700">{o.name}</span>
                                   <span className="text-gray-500"> · {o.is_head ? 'Head' : (o.position || 'Officer')}</span>
                                 </span>
                               ))}
                             </div>
                           )}
                         </td>
-                        <td className="px-5 py-3 text-gray-600">{p.department_name || <span className="text-gray-400">—</span>}</td>
-                        <td className="px-5 py-3">
-                          <div className="flex justify-end gap-3 text-xs font-semibold whitespace-nowrap">
-                            <button onClick={() => setEditing(p)} className="text-indigo-600 hover:underline">Edit</button>
-                            <button onClick={() => sendLink(p)} className="text-gray-600 hover:underline" title="Create a new set-password link">Setup link</button>
+                        <td className="text-gray-500">{p.department_name || <span className="text-gray-400">—</span>}</td>
+                        <td>
+                          <div className="flex justify-end gap-4">
+                            <TextButton onClick={() => setEditing(p)}>Edit</TextButton>
+                            <TextButton tone="gray" onClick={() => sendLink(p)} title="Create a new set-password link">Setup link</TextButton>
                             {p.id !== user?.id && (p.is_active
-                              ? <button onClick={() => setDeactivating(p)} className="text-red-600 hover:underline">Deactivate</button>
-                              : <button onClick={() => reactivate(p)} className="text-green-700 hover:underline">Reactivate</button>)}
+                              ? <TextButton tone="gray" onClick={() => setDeactivating(p)}>Deactivate</TextButton>
+                              : <TextButton onClick={() => reactivate(p)}>Reactivate</TextButton>)}
                           </div>
                         </td>
                       </tr>
@@ -338,13 +337,13 @@ const PersonDialog = ({ person, me, departments, offices, onClose, onSaved, askC
 
         {Number(form.role_id) === 2 && (
           <div className="md:col-span-2">
-            <p className="text-sm font-semibold text-gray-700 mb-2">Permissions</p>
+            <p className="text-sm font-medium text-gray-700 mb-2">Permissions</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {Object.entries(PERMISSIONS).map(([key, def]) => (
-                <label key={key} className={`flex gap-3 p-3 border rounded-lg cursor-pointer ${form.permissions.includes(key) ? 'border-indigo-300 bg-indigo-50' : 'border-gray-200 hover:bg-gray-50'} ${isSelf ? 'opacity-60 cursor-not-allowed' : ''}`}>
-                  <input type="checkbox" className="mt-1" disabled={isSelf} checked={form.permissions.includes(key)} onChange={() => togglePermission(key)} />
+                <label key={key} className={`flex gap-3 p-3 border rounded-lg cursor-pointer ${form.permissions.includes(key) ? 'border-brand-500 bg-brand-50' : 'border-line hover:border-gray-400'} ${isSelf ? 'opacity-60 cursor-not-allowed' : ''}`}>
+                  <input type="checkbox" className="mt-0.5 w-4 h-4 shrink-0" disabled={isSelf} checked={form.permissions.includes(key)} onChange={() => togglePermission(key)} />
                   <span>
-                    <span className="block text-sm font-semibold text-gray-900">{def.label}</span>
+                    <span className="block text-sm font-medium text-gray-900">{def.label}</span>
                     <span className="block text-xs text-gray-500">{def.description}</span>
                   </span>
                 </label>
@@ -353,9 +352,7 @@ const PersonDialog = ({ person, me, departments, offices, onClose, onSaved, askC
           </div>
         )}
         {Number(form.role_id) === 3 && (
-          <p className="md:col-span-2 text-sm text-purple-800 bg-purple-50 border border-purple-100 rounded-lg p-3">
-            Administrators have every permission.
-          </p>
+          <Notice className="md:col-span-2">Administrators have every permission.</Notice>
         )}
         {!isNew && person.offices?.length > 0 && (
           <p className="md:col-span-2 text-xs text-gray-500">
@@ -457,12 +454,11 @@ const ImportPanel = ({ askCode, showToast, onDone }) => {
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <Card className="p-5 space-y-4">
         <div>
-          <h3 className="font-bold text-gray-900">Upload a CSV file</h3>
+          <h3 className="text-[15px] font-semibold text-gray-900">Upload a CSV file</h3>
           <p className="text-sm text-gray-500 mt-1">Columns: <span className="font-mono text-xs">Name, Email, Type, Department, Office, Position</span>. Type is Student, Staff or Administrator. Department, Office and Position are optional.</p>
         </div>
-        <a href={`data:text/csv;charset=utf-8,${encodeURIComponent(template)}`} download="people-template.csv" className="text-sm text-indigo-600 font-semibold hover:underline">Download a template</a>
-        <input type="file" accept=".csv,text/csv" onChange={(e) => { setFile(e.target.files[0] || null); setPreview(null); }}
-          className="block w-full text-sm text-gray-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700 file:font-semibold" />
+        <a href={`data:text/csv;charset=utf-8,${encodeURIComponent(template)}`} download="people-template.csv" className="text-sm text-brand-600 font-medium hover:text-brand-800">Download a template</a>
+        <FilePicker file={file} onChange={(f) => { setFile(f); setPreview(null); }} accept=".csv,text/csv" hint="CSV file" />
         <Button onClick={check} disabled={!file || busy} className="w-full">{busy ? 'Checking…' : 'Check the file'}</Button>
         <p className="text-xs text-gray-500">Nothing is created until you confirm. Everyone imported gets an email with a link to set their password.</p>
       </Card>
@@ -472,7 +468,7 @@ const ImportPanel = ({ askCode, showToast, onDone }) => {
           <EmptyState>Choose a file and check it to see each row here before anything is imported.</EmptyState>
         ) : (
           <Card className="overflow-hidden">
-            <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between gap-3">
+            <div className="px-5 py-3 border-b border-line flex items-center justify-between gap-3">
               <p className="text-sm text-gray-700">
                 <span className="font-semibold text-green-700">{valid.length} ready</span>
                 {preview.length - valid.length > 0 && <> · <span className="font-semibold text-red-600">{preview.length - valid.length} with problems</span> (skipped)</>}
@@ -480,19 +476,19 @@ const ImportPanel = ({ askCode, showToast, onDone }) => {
               <Button onClick={commit} disabled={valid.length === 0}>Import {valid.length}</Button>
             </div>
             <div className="overflow-x-auto max-h-[28rem]">
-              <table className="min-w-full text-sm">
-                <thead className="bg-gray-50 text-left text-xs font-semibold text-gray-500 uppercase sticky top-0">
-                  <tr><th className="px-4 py-2">Row</th><th className="px-4 py-2">Name</th><th className="px-4 py-2">Email</th><th className="px-4 py-2">Type</th><th className="px-4 py-2">Office</th><th className="px-4 py-2">Result</th></tr>
+              <table className="table-base">
+                <thead className="bg-surface sticky top-0">
+                  <tr><th>Row</th><th>Name</th><th>Email</th><th>Type</th><th>Office</th><th>Result</th></tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100">
+                <tbody>
                   {preview.map((r) => (
                     <tr key={r.rowNumber} className={r.isValid ? '' : 'bg-red-50/60'}>
-                      <td className="px-4 py-2 text-gray-400">{r.rowNumber}</td>
-                      <td className="px-4 py-2">{r.name}</td>
-                      <td className="px-4 py-2 text-gray-600">{r.email}</td>
-                      <td className="px-4 py-2">{r.type}</td>
-                      <td className="px-4 py-2 text-gray-600">{[r.office, r.position].filter(Boolean).join(' · ') || '—'}</td>
-                      <td className="px-4 py-2">{r.isValid ? <Badge tone="green">Ready</Badge> : <span className="text-xs text-red-700">{r.error}</span>}</td>
+                      <td className="text-gray-400">{r.rowNumber}</td>
+                      <td>{r.name}</td>
+                      <td className="text-gray-600">{r.email}</td>
+                      <td>{r.type}</td>
+                      <td className="text-gray-600">{[r.office, r.position].filter(Boolean).join(' · ') || '—'}</td>
+                      <td>{r.isValid ? <Badge tone="green">Ready</Badge> : <span className="text-xs text-red-700">{r.error}</span>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -527,7 +523,7 @@ const DepartmentsPanel = ({ departments, reload, showToast }) => {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <Card className="p-5">
-        <h3 className="font-bold text-gray-900">Add a department</h3>
+        <h3 className="text-[15px] font-semibold text-gray-900">Add a department</h3>
         <p className="text-sm text-gray-500 mt-1 mb-4">Academic departments such as Computer Science. Steps can be sent to a reviewer in the student's own department.</p>
         <form onSubmit={add} className="flex gap-2">
           <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Department name" className={inputClass} aria-label="Department name" />
@@ -536,14 +532,14 @@ const DepartmentsPanel = ({ departments, reload, showToast }) => {
       </Card>
       <Card className="lg:col-span-2 overflow-hidden">
         {departments.length === 0 ? <div className="p-8 text-center text-gray-500">No departments yet.</div> : (
-          <ul className="divide-y divide-gray-100">
+          <ul className="divide-y divide-line">
             {departments.map((d) => (
               <li key={d.id} className="px-5 py-3 flex items-center justify-between">
                 <div>
-                  <p className="font-semibold text-gray-900 text-sm">{d.name}</p>
+                  <p className="font-medium text-gray-900 text-sm">{d.name}</p>
                   <p className="text-xs text-gray-500">{d.people} {d.people === 1 ? 'person' : 'people'}</p>
                 </div>
-                <button onClick={() => remove(d)} className="text-xs font-semibold text-red-600 hover:underline">Remove</button>
+                <TextButton tone="gray" onClick={() => remove(d)}>Remove</TextButton>
               </li>
             ))}
           </ul>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api';
+import { Button, Field, FilePicker, Notice } from './ui';
 
 const DocumentUpload = ({ onUploadSuccess, forcedWorkflowId }) => {
   const [title, setTitle] = useState('');
@@ -20,8 +21,6 @@ const DocumentUpload = ({ onUploadSuccess, forcedWorkflowId }) => {
     };
     fetchWorkflows();
   }, [forcedWorkflowId]);
-
-  const handleFileChange = (e) => setFile(e.target.files[0]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -51,45 +50,27 @@ const DocumentUpload = ({ onUploadSuccess, forcedWorkflowId }) => {
   };
 
   return (
-    <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-      <h3 className="text-xl font-semibold mb-4 text-gray-800">Submit New Document</h3>
-
-      {message.text && (
-        <div className={`p-3 rounded mb-4 text-sm font-medium ${message.type === 'error' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>
-          {message.text}
-        </div>
+    <form onSubmit={handleSubmit} className="space-y-5">
+      {message.text && <Notice type={message.type}>{message.text}</Notice>}
+      <Field label="Title">
+        <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} className="field" placeholder="e.g. Transcript for a scholarship application" required />
+      </Field>
+      <div>
+        <p className="text-sm font-medium text-gray-800 mb-1.5">Document</p>
+        <FilePicker file={file} onChange={setFile} accept=".pdf,application/pdf" hint="PDF, up to 10 MB" />
+      </div>
+      {!forcedWorkflowId && (
+        <Field label="Service">
+          <select value={selectedWorkflow} onChange={(e) => setSelectedWorkflow(e.target.value)} className="field">
+            <option value="">Choose a service</option>
+            {workflows.map(wf => <option key={wf.id} value={wf.id}>{wf.name}</option>)}
+          </select>
+        </Field>
       )}
-
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Document Title</label>
-          <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-indigo-500" placeholder="e.g. Leave Request Form" required />
-        </div>
-
-
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Upload File <span className="text-gray-400 font-normal">(PDF only, max 10 MB)</span></label>
-          <input type="file" accept=".pdf,application/pdf" onChange={handleFileChange} className="w-full px-3 py-2 border border-gray-300 rounded-md file:mr-4 file:bg-indigo-50 file:text-indigo-700 file:border-0 file:px-4 file:py-2 file:rounded hover:file:bg-indigo-100 cursor-pointer" />
-        </div>
-
-        {!forcedWorkflowId && (
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Select Workflow</label>
-            <select value={selectedWorkflow} onChange={(e) => setSelectedWorkflow(e.target.value)} className="w-full px-3 py-2 border border-gray-300 rounded-md bg-white">
-              <option value="">-- Select routing path --</option>
-              {workflows.map(wf => <option key={wf.id} value={wf.id}>{wf.name}</option>)}
-            </select>
-          </div>
-        )}
-
-
-
-        <button type="submit" disabled={isLoading} className={`w-full text-white py-2 px-4 rounded-md font-bold shadow-sm transition-colors ${isLoading ? 'bg-indigo-400' : 'bg-indigo-600 hover:bg-indigo-700'}`}>
-          {isLoading ? 'Processing OCR & Saving...' : 'Submit Document'}
-        </button>
-      </form>
-    </div>
+      <div className="flex justify-end pt-1 pb-1">
+        <Button type="submit" disabled={isLoading}>{isLoading ? 'Submitting…' : 'Submit request'}</Button>
+      </div>
+    </form>
   );
 };
 

@@ -39,15 +39,17 @@ const Icon = ({ name, className = 'w-4 h-4' }) => (
   </svg>
 );
 
-// Every step type with its colours (full class names so Tailwind keeps them) and a plain description
+// Every step type with a plain description. People decide in approval steps, so only those carry the brand colour.
+const REVIEW = 'bg-brand-100 text-brand-700';
+const QUIET = 'bg-gray-100 text-gray-600';
 const STEP_TYPES = {
-  task:      { name: 'Approval', label: 'Approval step', hint: 'An office or person reviews and signs', tile: 'bg-indigo-100 text-indigo-700', ring: 'ring-indigo-400', bar: 'bg-indigo-500', handle: '#6366f1' },
-  condition: { name: 'Branch', label: 'Branch on outcome', hint: 'Route by the decision made earlier', tile: 'bg-amber-100 text-amber-700', ring: 'ring-amber-400', bar: 'bg-amber-500', handle: '#f59e0b' },
-  parallel:  { name: 'Parallel', label: 'Parallel review', hint: 'Send to several offices at once', tile: 'bg-orange-100 text-orange-700', ring: 'ring-orange-400', bar: 'bg-orange-500', handle: '#f97316' },
-  join:      { name: 'Merge', label: 'Wait for all', hint: 'Continue once every branch is done', tile: 'bg-teal-100 text-teal-700', ring: 'ring-teal-400', bar: 'bg-teal-500', handle: '#14b8a6' },
-  email:     { name: 'Email', label: 'Send email', hint: 'Notify the applicant or anyone else', tile: 'bg-emerald-100 text-emerald-700', ring: 'ring-emerald-400', bar: 'bg-emerald-500', handle: '#10b981' },
-  delay:     { name: 'Wait', label: 'Wait', hint: 'Pause for a set time, then continue', tile: 'bg-violet-100 text-violet-700', ring: 'ring-violet-400', bar: 'bg-violet-500', handle: '#8b5cf6' },
-  spawn:     { name: 'Start services', label: 'Start other services', hint: 'Open follow-up requests automatically', tile: 'bg-pink-100 text-pink-700', ring: 'ring-pink-400', bar: 'bg-pink-500', handle: '#ec4899' },
+  task:      { name: 'Approval', label: 'Approval step', hint: 'An office or person reviews and signs', tile: REVIEW },
+  condition: { name: 'Branch', label: 'Branch on outcome', hint: 'Route by the decision made earlier', tile: QUIET },
+  parallel:  { name: 'Parallel', label: 'Parallel review', hint: 'Send to several offices at once', tile: QUIET },
+  join:      { name: 'Merge', label: 'Wait for all', hint: 'Continue once every branch is done', tile: QUIET },
+  email:     { name: 'Email', label: 'Send email', hint: 'Notify the applicant or anyone else', tile: QUIET },
+  delay:     { name: 'Wait', label: 'Wait', hint: 'Pause for a set time, then continue', tile: QUIET },
+  spawn:     { name: 'Start services', label: 'Start other services', hint: 'Open follow-up requests automatically', tile: QUIET },
 };
 
 const listOf = (v) => (Array.isArray(v) ? v : String(v || '').split(',')).map((x) => String(x).trim()).filter(Boolean);
@@ -73,7 +75,7 @@ const formatDuration = (hours) => {
 // ==========================================
 
 const Chip = ({ icon, children, tone = 'gray' }) => (
-  <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold max-w-full ${tone === 'warn' ? 'bg-red-50 text-red-700' : 'bg-gray-100 text-gray-600'}`}>
+  <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold max-w-full ${tone === 'warn' ? 'bg-red-50 text-red-700' : 'bg-gray-100 text-gray-700'}`}>
     {icon && <Icon name={icon} className="w-3 h-3 shrink-0" />}
     <span className="truncate">{children}</span>
   </span>
@@ -82,15 +84,15 @@ const Chip = ({ icon, children, tone = 'gray' }) => (
 const StepCard = ({ type, title, subtitle, warn, chips, selected }) => {
   const t = STEP_TYPES[type];
   return (
-    <div className={`w-[260px] rounded-xl bg-white border border-gray-200 shadow-sm transition-shadow ${selected ? `ring-2 ${t.ring} shadow-lg` : 'hover:shadow-md'}`}>
+    <div className={`w-[260px] rounded-xl bg-surface border shadow-sm transition-shadow ${selected ? 'border-brand-500 ring-1 ring-brand-500 shadow-pop' : 'border-gray-300 hover:shadow-pop'}`}>
       <div className="flex items-start gap-2.5 p-3">
         <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${t.tile}`}><Icon name={type} /></div>
         <div className="min-w-0 flex-1">
-          <div className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">{t.name}</div>
+          <div className="text-[11px] font-semibold text-gray-400">{t.name}</div>
           <div className="text-sm font-semibold text-gray-900 truncate">{title || t.label}</div>
           {subtitle && (
             <div className={`text-xs truncate mt-0.5 flex items-center gap-1 ${warn ? 'text-red-600 font-medium' : 'text-gray-500'}`}>
-              {warn && <Icon name="warning" className="w-3 h-3 shrink-0" />}{subtitle}
+              {warn && <Icon name="warning" className="w-3 h-3 shrink-0" />}<span className="truncate">{subtitle}</span>
             </div>
           )}
         </div>
@@ -102,7 +104,13 @@ const StepCard = ({ type, title, subtitle, warn, chips, selected }) => {
   );
 };
 
-const handleStyle = (type) => ({ background: STEP_TYPES[type].handle, width: 10, height: 10, border: '2px solid white' });
+const handleStyle = () => ({ background: 'rgb(var(--gray-400))', width: 10, height: 10, border: '2px solid rgb(var(--surface))' });
+
+/** Every connection looks the same; only the Yes side of a branch is coloured */
+const drawEdge = (edge) => {
+  const stroke = edge.sourceHandle === 'true' ? '#2e915c' : '#8f999d';
+  return { ...edge, type: 'smoothstep', animated: false, style: { stroke, strokeWidth: 1.5 }, markerEnd: { type: MarkerType.ArrowClosed, color: stroke } };
+};
 
 /** Who an approval step goes to, in words, plus whether it still needs setting up */
 const describeAssignee = (data) => {
@@ -141,9 +149,9 @@ const TaskNode = ({ data, selected }) => {
   ].filter(Boolean);
   return (
     <>
-      <Handle type="target" position={Position.Top} style={handleStyle('task')} />
+      <Handle type="target" position={Position.Top} style={handleStyle()} />
       <StepCard type="task" title={data.label} subtitle={who.text} warn={who.warn} chips={chips} selected={selected} />
-      <Handle type="source" position={Position.Bottom} style={handleStyle('task')} />
+      <Handle type="source" position={Position.Bottom} style={handleStyle()} />
     </>
   );
 };
@@ -152,13 +160,13 @@ const ConditionNode = ({ data, selected }) => {
   const values = listOf(data.conditionValue);
   return (
     <>
-      <Handle type="target" position={Position.Top} style={handleStyle('condition')} />
+      <Handle type="target" position={Position.Top} style={handleStyle()} />
       <StepCard type="condition" title={data.label} selected={selected}
         subtitle={values.length ? `Outcome is ${values.join(' or ')}` : 'Choose the outcome to match'} warn={!values.length} />
-      <Handle type="source" position={Position.Bottom} id="true" style={{ ...handleStyle('condition'), left: '28%', background: '#16a34a' }} />
-      <div className="absolute -bottom-5 left-[28%] -translate-x-1/2 text-[10px] font-bold text-green-700">Yes</div>
-      <Handle type="source" position={Position.Bottom} id="false" style={{ ...handleStyle('condition'), left: '72%', background: '#9ca3af' }} />
-      <div className="absolute -bottom-5 left-[72%] -translate-x-1/2 text-[10px] font-bold text-gray-500">No</div>
+      <Handle type="source" position={Position.Bottom} id="true" style={{ ...handleStyle(), left: '28%', background: 'rgb(var(--green-500))' }} />
+      <div className="absolute -bottom-5 left-[28%] -translate-x-[calc(100%+8px)] text-[11px] font-medium text-green-700">Yes</div>
+      <Handle type="source" position={Position.Bottom} id="false" style={{ ...handleStyle(), left: '72%', background: 'rgb(var(--gray-400))' }} />
+      <div className="absolute -bottom-5 left-[72%] translate-x-2 text-[11px] font-medium text-gray-500">No</div>
     </>
   );
 };
@@ -167,9 +175,9 @@ const simpleNode = (type, describe) => ({ data, selected }) => {
   const { text, warn } = describe(data);
   return (
     <>
-      <Handle type="target" position={Position.Top} style={handleStyle(type)} />
+      <Handle type="target" position={Position.Top} style={handleStyle()} />
       <StepCard type={type} title={data.label} subtitle={text} warn={warn} selected={selected} />
-      <Handle type="source" position={Position.Bottom} style={handleStyle(type)} />
+      <Handle type="source" position={Position.Bottom} style={handleStyle()} />
     </>
   );
 };
@@ -187,12 +195,12 @@ const SpawnNode = simpleNode('spawn', (d) => {
 // 2. SETTINGS PANEL BUILDING BLOCKS
 // ==========================================
 
-const fieldClass = 'w-full text-sm border border-gray-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-200 focus:border-indigo-500';
+const fieldClass = 'field w-full';
 
 const Section = ({ icon, title, summary, children, defaultOpen = true }) => {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <section className="border-b border-gray-100 last:border-b-0">
+    <section className="border-b border-line last:border-b-0">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
         className="w-full flex items-center gap-2.5 px-5 py-3.5 text-left hover:bg-gray-50">
         {icon && <Icon name={icon} className="w-4 h-4 text-gray-400" />}
@@ -207,7 +215,7 @@ const Section = ({ icon, title, summary, children, defaultOpen = true }) => {
 
 const Label = ({ children, hint }) => (
   <div className="mb-1.5">
-    <div className="text-xs font-semibold text-gray-700">{children}</div>
+    <div className="text-xs font-medium text-gray-700">{children}</div>
     {hint && <div className="text-xs text-gray-500 mt-0.5">{hint}</div>}
   </div>
 );
@@ -220,7 +228,7 @@ const Toggle = ({ checked, onChange, label, description }) => (
     </span>
     <span className="relative shrink-0 mt-0.5">
       <input type="checkbox" className="sr-only peer" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      <span className="block w-9 h-5 rounded-full bg-gray-300 peer-checked:bg-indigo-600 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-300" />
+      <span className="block w-9 h-5 rounded-full bg-gray-300 peer-checked:bg-accent transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-brand-300" />
       <span className="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform peer-checked:translate-x-4" />
     </span>
   </label>
@@ -256,13 +264,13 @@ const ChipsInput = ({ values, onChange, placeholder, suggestions = [], tone = 'i
     if (clean && !has(clean)) onChange([...values, clean]);
     setText('');
   };
-  const chipTone = tone === 'amber' ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-800';
+  const chipTone = tone === 'amber' ? 'bg-gray-100 text-gray-800' : 'bg-brand-100 text-brand-800';
   const open = suggestions.filter((s) => !has(s));
   return (
     <div>
-      <div className="flex flex-wrap gap-1.5 p-2 border border-gray-300 rounded-lg bg-white focus-within:ring-2 focus-within:ring-indigo-200 focus-within:border-indigo-500">
+      <div className="flex flex-wrap gap-1.5 p-2 border border-gray-300 rounded-lg bg-surface focus-within:ring-2 focus-within:ring-brand-200 focus-within:border-brand-500">
         {values.map((v) => (
-          <span key={v} className={`inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-md text-xs font-semibold ${chipTone}`}>
+          <span key={v} className={`inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-md text-xs font-medium ${chipTone}`}>
             {v}
             <button type="button" aria-label={`Remove ${v}`} onClick={() => onChange(values.filter((x) => x !== v))} className="opacity-60 hover:opacity-100 p-0.5">
               <Icon name="close" className="w-3 h-3" />
@@ -282,7 +290,7 @@ const ChipsInput = ({ values, onChange, placeholder, suggestions = [], tone = 'i
         <div className="flex flex-wrap gap-1.5 mt-2">
           {open.map((s) => (
             <button key={s} type="button" onClick={() => add(s)}
-              className="px-2 py-0.5 rounded-md text-xs font-medium border border-dashed border-gray-300 text-gray-600 hover:border-indigo-400 hover:text-indigo-700">
+              className="px-2 py-0.5 rounded-md text-xs font-medium border border-dashed border-gray-300 text-gray-600 hover:border-brand-400 hover:text-brand-700">
               + {s}
             </button>
           ))}
@@ -342,7 +350,7 @@ const EmailProperties = ({ data, onChange }) => {
         <div className="flex flex-wrap gap-1.5">
           {EMAIL_VARS.map((v) => (
             <button key={v.token} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => insertVariable(v.token)}
-              className="px-2 py-1 rounded-md text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100">
+              className="px-2 py-1 rounded-md text-xs font-medium bg-green-50 text-green-800 border border-green-200 hover:bg-green-100">
               {v.label}
             </button>
           ))}
@@ -463,15 +471,15 @@ const PropertyInspector = ({ selectedNode, allNodes = [], updateNodeData, closeP
   const knownOutcomes = [...new Set(allNodes.filter((n) => n.type === 'task').flatMap((n) => listOf(n.data?.allowedTags)))];
 
   return (
-    <aside className="w-full sm:w-[380px] bg-white border-l border-gray-200 shadow-xl h-full flex flex-col absolute right-0 top-0 z-20" aria-label="Step settings">
-      <div className="px-5 pt-4 pb-3 border-b border-gray-100">
+    <aside className="w-full sm:w-[380px] bg-surface border-l border-line shadow-pop h-full flex flex-col absolute right-0 top-0 z-20" aria-label="Step settings">
+      <div className="px-5 pt-4 pb-3 border-b border-line">
         <div className="flex items-center gap-3">
           <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${type.tile}`}><Icon name={selectedNode.type} className="w-5 h-5" /></div>
           <div className="min-w-0 flex-1">
-            <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">{type.label}</div>
+            <div className="text-[11px] font-semibold text-gray-400">{type.label}</div>
             <input type="text" value={data.label || ''} onChange={(e) => onChange('label', e.target.value)} aria-label="Step name"
               placeholder="Name this step"
-              className="w-full text-base font-semibold text-gray-900 bg-transparent border-0 border-b border-transparent hover:border-gray-200 focus:border-indigo-500 focus:outline-none px-0 py-0.5" />
+              className="w-full text-base font-semibold text-gray-900 bg-transparent border-0 border-b border-transparent hover:border-line focus:border-brand-500 focus:outline-none px-0 py-0.5" />
           </div>
           <button onClick={() => deleteNode(selectedNode.id)} title="Delete step" aria-label="Delete step" className="p-2 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50"><Icon name="trash" /></button>
           <button onClick={closePanel} title="Close" aria-label="Close settings" className="p-2 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100"><Icon name="close" /></button>
@@ -518,8 +526,8 @@ const PropertyInspector = ({ selectedNode, allNodes = [], updateNodeData, closeP
                         <Label>Who in the office</Label>
                         <div className="space-y-1.5" role="radiogroup" aria-label="Who in the office">
                           {options.map(o => (
-                            <label key={o.value} className={`flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer ${value === o.value ? 'border-indigo-400 bg-indigo-50' : 'border-gray-200 hover:bg-gray-50'}`}>
-                              <input type="radio" name="who-in-office" className="mt-0.5 text-indigo-600 focus:ring-indigo-500" checked={value === o.value}
+                            <label key={o.value} className={`flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer ${value === o.value ? 'border-brand-400 bg-brand-50' : 'border-line hover:bg-gray-50'}`}>
+                              <input type="radio" name="who-in-office" className="mt-0.5 text-brand-600 focus:ring-brand-500" checked={value === o.value}
                                 onChange={() => {
                                   if (o.value.startsWith('pos:')) { onChange('officePosition', 'position'); onChange('positionId', o.value.slice(4)); }
                                   else { onChange('officePosition', o.value); onChange('positionId', null); }
@@ -535,7 +543,7 @@ const PropertyInspector = ({ selectedNode, allNodes = [], updateNodeData, closeP
                     );
                   })()}
                   {officesList.length === 0 && <p className="text-xs text-amber-700">No offices yet. Create them on the Offices &amp; Positions page.</p>}
-                  <button type="button" onClick={() => setShowAdvanced(true)} className="text-xs font-medium text-gray-500 hover:text-indigo-700">Advanced: a specific person or role instead</button>
+                  <button type="button" onClick={() => setShowAdvanced(true)} className="text-xs font-medium text-gray-500 hover:text-brand-700">Advanced: a specific person or role instead</button>
                 </>
               ) : (
                 <>
@@ -577,13 +585,13 @@ const PropertyInspector = ({ selectedNode, allNodes = [], updateNodeData, closeP
                       ) : rolePreviewUsers.length === 0 ? (
                         <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-2">Nobody matches this yet, so the step could not be picked up.</p>
                       ) : (
-                        <ul className="divide-y divide-gray-100 border border-gray-200 rounded-lg">
+                        <ul className="divide-y divide-line border border-line rounded-lg">
                           {rolePreviewUsers.map(u => (
                             <li key={u.id} className="flex items-center justify-between px-3 py-1.5">
                               <span className="text-sm text-gray-800">{u.name}{u.department_name && <span className="text-xs text-gray-400"> · {u.department_name}</span>}</span>
                               {data.routingType === 'SPECIFIC' && (
                                 <button onClick={() => { onChange('assignmentStrategy', 'specific_user'); onChange('assignee', u.id); onChange('roleId', null); onChange('routingType', null); onChange('targetDepartmentId', null); }}
-                                  className="text-xs font-semibold text-indigo-600 hover:text-indigo-800">Only them</button>
+                                  className="text-xs font-medium text-brand-600 hover:text-brand-800">Only them</button>
                               )}
                             </li>
                           ))}
@@ -591,7 +599,7 @@ const PropertyInspector = ({ selectedNode, allNodes = [], updateNodeData, closeP
                       )}
                     </div>
                   )}
-                  <button type="button" onClick={() => setShowAdvanced(false)} className="text-xs font-medium text-indigo-600 hover:text-indigo-800">Use an office instead</button>
+                  <button type="button" onClick={() => setShowAdvanced(false)} className="text-xs font-medium text-brand-600 hover:text-brand-800">Use an office instead</button>
                 </>
               )}
             </Section>
@@ -602,12 +610,12 @@ const PropertyInspector = ({ selectedNode, allNodes = [], updateNodeData, closeP
                 <div className="flex flex-wrap gap-1.5 mb-2">
                   {DEADLINE_PRESETS.map(h => (
                     <button key={h} type="button" onClick={() => setDeadline(h)}
-                      className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${deadlineHours === h ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-gray-300 text-gray-700 hover:border-indigo-400'}`}>
+                      className={`px-2.5 py-1 rounded-md text-xs font-medium border ${deadlineHours === h ? 'bg-accent border-accent text-white' : 'border-gray-300 text-gray-700 hover:border-brand-400'}`}>
                       {formatDuration(h)}
                     </button>
                   ))}
                   <button type="button" onClick={() => setDeadline('')}
-                    className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${!deadlineHours ? 'bg-gray-800 border-gray-800 text-white' : 'border-gray-300 text-gray-700 hover:border-gray-500'}`}>
+                    className={`px-2.5 py-1 rounded-md text-xs font-medium border ${!deadlineHours ? 'bg-accent border-accent text-white' : 'border-gray-300 text-gray-700 hover:border-gray-500'}`}>
                     No deadline
                   </button>
                 </div>
@@ -646,8 +654,8 @@ const PropertyInspector = ({ selectedNode, allNodes = [], updateNodeData, closeP
                 {checklist.length > 0 && (
                   <ol className="mb-2 space-y-1.5">
                     {checklist.map((item, idx) => (
-                      <li key={`${idx}-${item}`} className="group flex items-center gap-2 text-sm bg-gray-50 border border-gray-200 rounded-lg pl-3 pr-1 py-1.5">
-                        <span className="w-4 h-4 rounded border border-gray-300 bg-white shrink-0" aria-hidden="true" />
+                      <li key={`${idx}-${item}`} className="group flex items-center gap-2 text-sm bg-gray-50 border border-line rounded-lg pl-3 pr-1 py-1.5">
+                        <span className="w-4 h-4 rounded border border-gray-300 bg-surface shrink-0" aria-hidden="true" />
                         <span className="flex-1 text-gray-800">{item}</span>
                         <button type="button" onClick={() => moveChecklistItem(idx, -1)} disabled={idx === 0} aria-label="Move up" className="p-1 text-gray-400 hover:text-gray-700 disabled:opacity-30">↑</button>
                         <button type="button" onClick={() => moveChecklistItem(idx, 1)} disabled={idx === checklist.length - 1} aria-label="Move down" className="p-1 text-gray-400 hover:text-gray-700 disabled:opacity-30">↓</button>
@@ -660,7 +668,7 @@ const PropertyInspector = ({ selectedNode, allNodes = [], updateNodeData, closeP
                   <input type="text" value={newCheckItem} onChange={e => setNewCheckItem(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addChecklistItem(); } }}
                     className={fieldClass} placeholder="e.g. Fee receipt is attached" />
-                  <button type="button" onClick={addChecklistItem} className="px-3 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700">Add</button>
+                  <button type="button" onClick={addChecklistItem} className="px-3 rounded-lg bg-accent text-white text-sm font-medium hover:bg-accent-hover">Add</button>
                 </div>
               </div>
 
@@ -692,7 +700,7 @@ const PropertyInspector = ({ selectedNode, allNodes = [], updateNodeData, closeP
             </div>
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="rounded-lg bg-green-50 border border-green-200 p-2.5"><span className="font-semibold text-green-800">Yes</span><span className="block text-green-700 mt-0.5">{listOf(data.conditionValue).join(' or ') || 'Not set'}</span></div>
-              <div className="rounded-lg bg-gray-50 border border-gray-200 p-2.5"><span className="font-semibold text-gray-700">No</span><span className="block text-gray-500 mt-0.5">Any other outcome</span></div>
+              <div className="rounded-lg bg-gray-50 border border-line p-2.5"><span className="font-semibold text-gray-700">No</span><span className="block text-gray-500 mt-0.5">Any other outcome</span></div>
             </div>
           </Section>
         )}
@@ -727,7 +735,7 @@ const PropertyInspector = ({ selectedNode, allNodes = [], updateNodeData, closeP
         {selectedNode.type === 'spawn' && (
           <Section icon="spawn" title="Services to start">
             <p className="text-xs text-gray-500">Each one opens as a new request for the same applicant.</p>
-            <div className="max-h-56 overflow-y-auto border border-gray-200 rounded-lg divide-y divide-gray-100">
+            <div className="max-h-56 overflow-y-auto border border-line rounded-lg divide-y divide-line">
               {savedWorkflows.filter(w => w.id !== parseInt(selectedWorkflowId || 0)).map(wf => {
                 const isSelected = listOf(data.spawnIds).includes(wf.id.toString());
                 return (
@@ -739,7 +747,7 @@ const PropertyInspector = ({ selectedNode, allNodes = [], updateNodeData, closeP
                         else ids = ids.filter(id => id !== wf.id.toString());
                         onChange('spawnIds', ids.join(','));
                       }}
-                      className="text-indigo-600 focus:ring-indigo-500 rounded" />
+                      className="text-brand-600 focus:ring-brand-500 rounded" />
                     <span className="truncate text-sm text-gray-800" title={wf.name}>{wf.name}</span>
                   </label>
                 );
@@ -755,11 +763,11 @@ const PropertyInspector = ({ selectedNode, allNodes = [], updateNodeData, closeP
 
 /** A short checkbox list for the service settings dialog */
 const CheckList = ({ options, selected, onToggle, empty }) => (
-  <div className="max-h-48 overflow-y-auto border border-gray-200 rounded-lg divide-y divide-gray-100">
+  <div className="max-h-48 overflow-y-auto border border-line rounded-lg divide-y divide-line">
     {options.length === 0 && <p className="text-sm text-gray-500 px-3 py-2">{empty}</p>}
     {options.map(o => (
       <label key={o.id} className="flex items-center gap-2.5 px-3 py-2 hover:bg-gray-50 cursor-pointer">
-        <input type="checkbox" checked={selected.includes(String(o.id))} onChange={(e) => onToggle(String(o.id), e.target.checked)} className="rounded text-indigo-600 focus:ring-indigo-500" />
+        <input type="checkbox" checked={selected.includes(String(o.id))} onChange={(e) => onToggle(String(o.id), e.target.checked)} className="rounded text-brand-600 focus:ring-brand-500" />
         <span className="text-sm text-gray-800">{o.name}</span>
       </label>
     ))}
@@ -783,19 +791,19 @@ const Sidebar = ({ onAdd }) => {
   };
 
   return (
-    <div className="w-60 bg-white border-r border-gray-200 h-full hidden md:flex flex-col">
-      <div className="px-4 pt-4 pb-2">
+    <div className="w-60 bg-surface border-r border-line h-full hidden md:flex flex-col">
+      <div className="px-4 pt-4 pb-4">
         <div className="text-sm font-semibold text-gray-900">Add a step</div>
         <div className="text-xs text-gray-500">Drag onto the canvas, or click to add.</div>
       </div>
       <div className="px-3 pb-3 space-y-4 overflow-y-auto">
         {PALETTE.map(({ group, types }) => (
           <div key={group}>
-            <div className="px-1 mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-400">{group}</div>
+            <div className="px-1 mb-1.5 text-[11px] font-semibold text-gray-400">{group}</div>
             <div className="space-y-1.5">
               {types.map((t) => (
                 <button key={t} type="button" draggable onDragStart={(e) => onDragStart(e, t)} onClick={() => onAdd(t)}
-                  className="w-full flex items-start gap-2.5 p-2 rounded-lg border border-gray-200 bg-white text-left hover:border-indigo-300 hover:shadow-sm cursor-grab active:cursor-grabbing">
+                  className="w-full flex items-start gap-2.5 p-2 rounded-lg border border-line bg-surface text-left hover:border-brand-300 hover:shadow-sm cursor-grab active:cursor-grabbing">
                   <span className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 ${STEP_TYPES[t].tile}`}><Icon name={t} /></span>
                   <span className="min-w-0">
                     <span className="block text-sm font-medium text-gray-900">{STEP_TYPES[t].label}</span>
@@ -807,8 +815,8 @@ const Sidebar = ({ onAdd }) => {
           </div>
         ))}
       </div>
-      <div className="px-4 py-3 mt-auto border-t border-gray-100 text-[11px] text-gray-500 leading-relaxed">
-        Connect steps by dragging from the dot under a step to the next one. Select a step or line and press <kbd className="bg-gray-100 border border-gray-200 px-1 rounded">Delete</kbd> to remove it.
+      <div className="px-4 py-3 mt-auto border-t border-line text-[11px] text-gray-500 leading-relaxed">
+        Connect steps by dragging from the dot under a step to the next one. Select a step or line and press <kbd className="bg-gray-100 border border-line px-1 rounded">Delete</kbd> to remove it.
       </div>
     </div>
   );
@@ -889,20 +897,7 @@ const WorkflowBuilderInner = ({ onExit }) => {
   const onEdgesChange = useCallback((changes) => setEdges((eds) => applyEdgeChanges(changes, eds)), []);
 
   const onConnect = useCallback((params) => {
-    let edgeStyle = { stroke: '#64748b', strokeWidth: 2 };
-    let animated = true;
-
-    // Custom styling for logic outputs
-    if (params.sourceHandle === 'true') { edgeStyle.stroke = '#22c55e'; }
-    if (params.sourceHandle === 'false') { edgeStyle.stroke = '#ef4444'; }
-
-    const newEdge = {
-      ...params,
-      type: 'smoothstep',
-      style: edgeStyle,
-      animated,
-      markerEnd: { type: MarkerType.ArrowClosed, color: edgeStyle.stroke }
-    };
+    const newEdge = drawEdge(params);
     setEdges((eds) => addEdge(newEdge, eds));
   }, []);
 
@@ -1005,7 +1000,7 @@ const WorkflowBuilderInner = ({ onExit }) => {
         ...node,
         data: { ...node.data, staffList, rolesList, departments, officesList }
       }));
-      setNodes(loadedNodes); setEdges(flowData.edges || []);
+      setNodes(loadedNodes); setEdges((flowData.edges || []).map(drawEdge));
       // Frame the loaded workflow once React Flow has measured the nodes
       setTimeout(() => fitView({ padding: 0.2, maxZoom: 1, duration: 300 }), 50);
       setAllowedSubmitters(flowData.metadata?.allowedSubmitters || []);
@@ -1287,11 +1282,11 @@ const WorkflowBuilderInner = ({ onExit }) => {
   };
 
   return (
-    <div ref={builderContainerRef} className="fixed inset-0 z-40 bg-white flex flex-col">
+    <div ref={builderContainerRef} className="fixed inset-0 z-40 bg-surface flex flex-col">
       {/* Toast Notification */}
       {toast.text && (
         <div className="fixed top-20 right-6 z-[80]" role="status">
-          <div className={`px-4 py-3 rounded-lg shadow-xl border text-sm font-medium flex items-center gap-2 bg-white ${toast.type === 'error' ? 'border-red-200 text-red-700' : 'border-green-200 text-green-700'}`}>
+          <div className={`px-4 py-3 rounded-lg shadow-pop border text-sm font-medium flex items-center gap-2 bg-surface ${toast.type === 'error' ? 'border-red-200 text-red-700' : 'border-green-200 text-green-700'}`}>
             <span className={`w-2 h-2 rounded-full ${toast.type === 'error' ? 'bg-red-500' : 'bg-green-500'}`} />
             {toast.text}
           </div>
@@ -1300,8 +1295,8 @@ const WorkflowBuilderInner = ({ onExit }) => {
 
       {/* Confirm / problems dialog */}
       {confirmModal.open && (
-        <div className="fixed inset-0 bg-gray-900/50 flex items-center justify-center z-[100] p-4">
-          <div role="dialog" aria-modal="true" aria-label={confirmModal.title} className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden">
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[100] p-4">
+          <div role="dialog" aria-modal="true" aria-label={confirmModal.title} className="bg-surface rounded-xl shadow-dialog w-full max-w-md overflow-hidden">
             <div className="px-6 pt-5 pb-3 flex items-start gap-3">
               <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${danger ? 'bg-red-100 text-red-600' : 'bg-amber-100 text-amber-600'}`}><Icon name="warning" className="w-5 h-5" /></div>
               <div>
@@ -1311,13 +1306,13 @@ const WorkflowBuilderInner = ({ onExit }) => {
                 </ul>
               </div>
             </div>
-            <div className="px-6 py-4 bg-gray-50 border-t border-gray-100 flex justify-end gap-2">
+            <div className="px-6 py-4 bg-gray-50 border-t border-line flex justify-end gap-2">
               {confirmModal.onConfirm && (
-                <button onClick={closeConfirm} className="px-4 py-2 rounded-lg text-sm font-semibold text-gray-700 bg-white border border-gray-300 hover:bg-gray-50">Cancel</button>
+                <button onClick={closeConfirm} className="px-4 py-2 rounded-lg text-sm font-medium text-gray-700 bg-surface border border-gray-300 hover:bg-gray-50">Cancel</button>
               )}
               <button
                 onClick={() => { if (confirmModal.onConfirm) confirmModal.onConfirm(); closeConfirm(); }}
-                className={`px-4 py-2 rounded-lg text-sm font-semibold text-white ${danger ? 'bg-red-600 hover:bg-red-700' : 'bg-indigo-600 hover:bg-indigo-700'}`}
+                className={`px-4 py-2 rounded-lg text-sm font-medium text-white ${danger ? 'bg-danger hover:bg-danger-hover' : 'bg-accent hover:bg-accent-hover'}`}
               >{confirmModal.confirmText}</button>
             </div>
           </div>
@@ -1326,15 +1321,15 @@ const WorkflowBuilderInner = ({ onExit }) => {
 
       {/* WORKFLOW LIBRARY */}
       {isBrowserOpen && (
-        <div className="fixed inset-0 bg-gray-900/50 flex items-center justify-center z-[100] p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setIsBrowserOpen(false); }}>
-          <div role="dialog" aria-modal="true" aria-label="Workflows" className="bg-white rounded-xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[85vh]">
-            <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[100] p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setIsBrowserOpen(false); }}>
+          <div role="dialog" aria-modal="true" aria-label="Workflows" className="bg-surface rounded-xl shadow-dialog w-full max-w-4xl overflow-hidden flex flex-col max-h-[85vh]">
+            <div className="px-6 py-4 border-b border-line flex justify-between items-center">
               <div>
                 <h2 className="text-lg font-semibold text-gray-900">Workflows</h2>
                 <p className="text-sm text-gray-500">Open a service to edit it, or start a new one.</p>
               </div>
               <div className="flex items-center gap-2">
-                <button onClick={() => { setIsBrowserOpen(false); handleCreateNew(); }} className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700"><Icon name="plus" /> New workflow</button>
+                <button onClick={() => { setIsBrowserOpen(false); handleCreateNew(); }} className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-accent text-white text-sm font-medium hover:bg-accent-hover"><Icon name="plus" /> New workflow</button>
                 <button onClick={() => setIsBrowserOpen(false)} aria-label="Close" className="p-2 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100"><Icon name="close" className="w-5 h-5" /></button>
               </div>
             </div>
@@ -1343,11 +1338,11 @@ const WorkflowBuilderInner = ({ onExit }) => {
                 const list = savedWorkflows.filter(wf => publishedOf(wf) === live);
                 return (
                   <div key={title}>
-                    <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3 flex items-center gap-2">
-                      <span className={`w-2 h-2 rounded-full ${live ? 'bg-emerald-500' : 'bg-gray-400'}`} /> {title} <span className="text-gray-400 font-normal normal-case">({list.length})</span>
+                    <h3 className="text-xs font-medium text-gray-500 mb-3 flex items-center gap-2">
+                      <span className={`w-2 h-2 rounded-full ${live ? 'bg-green-500' : 'bg-gray-400'}`} /> {title} <span className="text-gray-400 font-normal normal-case">({list.length})</span>
                     </h3>
                     {list.length === 0 ? (
-                      <div className="py-6 text-center text-gray-400 text-sm border border-dashed border-gray-200 rounded-xl">{live ? 'Nothing published yet.' : 'No drafts.'}</div>
+                      <div className="py-6 text-center text-gray-400 text-sm border border-dashed border-line rounded-xl">{live ? 'Nothing published yet.' : 'No drafts.'}</div>
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                         {list.map(wf => {
@@ -1355,10 +1350,10 @@ const WorkflowBuilderInner = ({ onExit }) => {
                           const steps = (flow.nodes || []).filter(n => n.type === 'task').length;
                           return (
                             <button key={wf.id} onClick={() => { handleLoadWorkflow({ target: { value: wf.id } }); setIsBrowserOpen(false); }}
-                              className={`text-left bg-white border rounded-xl p-4 hover:shadow-md transition-shadow ${String(wf.id) === String(selectedWorkflowId) ? 'border-indigo-400 ring-1 ring-indigo-200' : 'border-gray-200 hover:border-indigo-300'}`}>
+                              className={`text-left bg-surface border rounded-xl p-4 hover:shadow-md transition-shadow ${String(wf.id) === String(selectedWorkflowId) ? 'border-brand-400 ring-1 ring-brand-200' : 'border-line hover:border-brand-300'}`}>
                               <div className="flex justify-between items-start gap-2">
                                 <h4 className="font-semibold text-gray-900 leading-snug">{wf.name}</h4>
-                                <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded uppercase shrink-0 ${live ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-500'}`}>{live ? 'Live' : 'Draft'}</span>
+                                <span className={`text-[11px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${live ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-500'}`}>{live ? 'Live' : 'Draft'}</span>
                               </div>
                               <p className="text-xs text-gray-500 mt-1">{steps} approval step{steps === 1 ? '' : 's'} · {(flow.nodes || []).length} in total</p>
                             </button>
@@ -1376,9 +1371,9 @@ const WorkflowBuilderInner = ({ onExit }) => {
 
       {/* SERVICE SETTINGS */}
       {isSettingsOpen && (
-        <div className="fixed inset-0 bg-gray-900/50 flex items-center justify-center z-[100] p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setIsSettingsOpen(false); }}>
-          <div role="dialog" aria-modal="true" aria-label="Service settings" className="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[85vh]">
-            <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-[100] p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setIsSettingsOpen(false); }}>
+          <div role="dialog" aria-modal="true" aria-label="Service settings" className="bg-surface rounded-xl shadow-dialog w-full max-w-lg overflow-hidden flex flex-col max-h-[85vh]">
+            <div className="px-6 py-4 border-b border-line flex justify-between items-center">
               <div>
                 <h2 className="text-lg font-semibold text-gray-900">Service settings</h2>
                 <p className="text-sm text-gray-500">Who can request this service, and what they need first.</p>
@@ -1402,16 +1397,16 @@ const WorkflowBuilderInner = ({ onExit }) => {
                   onToggle={(id, on) => setClearanceWorkflowIds(toggleIn(clearanceWorkflowIds, id, on))} />
               </div>
             </div>
-            <div className="px-6 py-4 bg-gray-50 border-t border-gray-100 flex justify-between items-center">
+            <div className="px-6 py-4 bg-gray-50 border-t border-line flex justify-between items-center">
               <span className="text-xs text-gray-500">Saved with the workflow.</span>
-              <button onClick={() => setIsSettingsOpen(false)} className="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700">Done</button>
+              <button onClick={() => setIsSettingsOpen(false)} className="px-4 py-2 rounded-lg text-sm font-medium text-white bg-accent hover:bg-accent-hover">Done</button>
             </div>
           </div>
         </div>
       )}
 
       {/* TOP BAR */}
-      <header className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 h-14 border-b border-gray-200 bg-white shrink-0">
+      <header className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 h-14 border-b border-line bg-surface shrink-0">
         {onExit && (
           <>
             <button onClick={onExit} className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100" title="Back to the dashboard">
@@ -1426,11 +1421,11 @@ const WorkflowBuilderInner = ({ onExit }) => {
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <input
             type="text" placeholder="Untitled workflow" value={workflowName} onChange={(e) => setWorkflowName(e.target.value)} aria-label="Workflow name"
-            className="min-w-0 w-full max-w-sm px-2 py-1 rounded-md text-base font-semibold text-gray-900 placeholder-gray-400 bg-transparent hover:bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-200"
+            className="min-w-0 w-full max-w-sm px-2 py-1 rounded-md text-base font-semibold text-gray-900 placeholder-gray-400 bg-transparent hover:bg-gray-50 focus:bg-surface focus:outline-none focus:ring-2 focus:ring-brand-200"
           />
           {selectedWorkflowId && loadedWorkflow && (
-            <span className={`px-2 py-0.5 text-[11px] font-semibold rounded-full flex items-center gap-1 shrink-0 ${isLoadedWorkflowPublished ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600'}`}>
-              <span className={`w-1.5 h-1.5 rounded-full ${isLoadedWorkflowPublished ? 'bg-emerald-500' : 'bg-gray-400'}`} />
+            <span className={`px-2 py-0.5 text-[11px] font-semibold rounded-full flex items-center gap-1 shrink-0 ${isLoadedWorkflowPublished ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${isLoadedWorkflowPublished ? 'bg-green-500' : 'bg-gray-400'}`} />
               {isLoadedWorkflowPublished ? 'Live' : 'Draft'}
             </span>
           )}
@@ -1438,7 +1433,7 @@ const WorkflowBuilderInner = ({ onExit }) => {
 
         <button onClick={() => setIsSettingsOpen(true)} className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100" title="Who can submit, prerequisites and clearances">
           <Icon name="settings" /> <span className="hidden md:inline">Settings</span>
-          {settingsCount > 0 && <span className="text-[11px] font-semibold bg-indigo-100 text-indigo-700 rounded-full px-1.5">{settingsCount}</span>}
+          {settingsCount > 0 && <span className="text-[11px] font-semibold bg-brand-100 text-brand-700 rounded-full px-1.5">{settingsCount}</span>}
         </button>
         <button onClick={handleCreateNew} disabled={isValidating} className="p-2 rounded-lg text-gray-500 hover:text-gray-800 hover:bg-gray-100 disabled:opacity-50" title="New workflow"><Icon name="plus" /></button>
         <button onClick={handleClear} className="px-2 py-1.5 rounded-lg text-sm font-medium text-gray-500 hover:text-red-600 hover:bg-red-50 hidden sm:block" title="Remove every step from the canvas">Clear</button>
@@ -1450,11 +1445,11 @@ const WorkflowBuilderInner = ({ onExit }) => {
         </button>
         <div className="h-6 w-px bg-gray-200 hidden sm:block" />
         <button onClick={saveDraft} disabled={isValidating}
-          className={`px-3 py-1.5 rounded-lg text-sm font-semibold disabled:opacity-60 ${isLoadedWorkflowPublished ? 'text-amber-800 bg-amber-50 border border-amber-200 hover:bg-amber-100' : 'text-gray-700 bg-white border border-gray-300 hover:bg-gray-50'}`}
+          className={`px-3 py-1.5 rounded-lg text-sm font-semibold disabled:opacity-60 ${isLoadedWorkflowPublished ? 'text-gray-800 bg-surface border border-gray-300 hover:bg-gray-50' : 'text-gray-700 bg-surface border border-gray-300 hover:bg-gray-50'}`}
           title={isLoadedWorkflowPublished ? 'Take it down and keep it as a draft' : 'Save without publishing'}>
           {isLoadedWorkflowPublished ? 'Unpublish' : 'Save draft'}
         </button>
-        <button onClick={publishWorkflow} disabled={isValidating} className="px-3 sm:px-4 py-1.5 rounded-lg text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60">
+        <button onClick={publishWorkflow} disabled={isValidating} className="px-3 sm:px-4 py-1.5 rounded-lg text-sm font-medium text-white bg-accent hover:bg-accent-hover disabled:opacity-60">
           {selectedWorkflowId ? 'Publish changes' : 'Publish'}
         </button>
       </header>
@@ -1463,7 +1458,7 @@ const WorkflowBuilderInner = ({ onExit }) => {
       <div className="flex flex-1 relative overflow-hidden">
         <Sidebar onAdd={addNodeAtCenter} />
 
-        <div className="flex-1 relative bg-slate-50" ref={reactFlowWrapper}>
+        <div className="flex-1 relative bg-gray-50" ref={reactFlowWrapper}>
           <ReactFlow
             nodes={nodes}
             edges={edges}
@@ -1483,20 +1478,20 @@ const WorkflowBuilderInner = ({ onExit }) => {
             deleteKeyCode={['Backspace', 'Delete']}
             proOptions={{ hideAttribution: true }}
           >
-            <Background variant={BackgroundVariant.Dots} color="#cbd5e1" gap={20} size={1.5} />
-            <Controls showInteractive={false} className="!shadow-md !rounded-lg overflow-hidden !border !border-gray-200" />
-            <MiniMap pannable zoomable nodeColor="#c7d2fe" nodeStrokeColor="#6366f1" maskColor="rgba(241, 245, 249, 0.7)" className="!rounded-lg !border !border-gray-200 !shadow-md hidden md:block" />
+            <Background variant={BackgroundVariant.Dots} color="rgb(var(--gray-300))" gap={20} size={1.25} />
+            <Controls showInteractive={false} className="!shadow-md !rounded-lg overflow-hidden !border !border-line" />
+            <MiniMap pannable zoomable nodeColor="rgb(var(--gray-300))" nodeStrokeColor="transparent" maskColor="rgb(var(--gray-100) / 0.7)" className="!rounded-lg !border !border-line !shadow-md hidden md:block" />
           </ReactFlow>
 
           {nodes.length === 0 && (
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none p-6">
               <div className="text-center max-w-sm bg-white/90 border border-dashed border-gray-300 rounded-2xl px-8 py-10 pointer-events-auto">
-                <div className="w-12 h-12 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center mx-auto mb-3"><Icon name="task" className="w-6 h-6" /></div>
+                <div className="w-12 h-12 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center mx-auto mb-3"><Icon name="task" className="w-6 h-6" /></div>
                 <h3 className="font-semibold text-gray-900">{workflowName ? 'Add the first step' : 'Design a service'}</h3>
                 <p className="text-sm text-gray-500 mt-1">Drag an approval step from the left, or open one of the existing workflows.</p>
                 <div className="flex justify-center gap-2 mt-4">
-                  <button onClick={() => addNodeAtCenter('task')} className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700">Add approval step</button>
-                  <button onClick={() => setIsBrowserOpen(true)} className="px-3 py-2 rounded-lg bg-white border border-gray-300 text-gray-700 text-sm font-semibold hover:bg-gray-50">Open a workflow</button>
+                  <button onClick={() => addNodeAtCenter('task')} className="px-3 py-2 rounded-lg bg-accent text-white text-sm font-medium hover:bg-accent-hover">Add approval step</button>
+                  <button onClick={() => setIsBrowserOpen(true)} className="px-3 py-2 rounded-lg bg-surface border border-gray-300 text-gray-700 text-sm font-medium hover:bg-gray-50">Open a workflow</button>
                 </div>
               </div>
             </div>
