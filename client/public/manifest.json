@@ -1,6 +1,6 @@
 {
-  "short_name": "E-flow",
-  "name": "E-flow Document Management System",
+  "short_name": "E-Flow",
+  "name": "E-Flow document approvals",
   "icons": [
     {
       "src": "favicon.png",
@@ -20,6 +20,6 @@
   ],
   "start_url": ".",
   "display": "standalone",
-  "theme_color": "#000000",
+  "theme_color": "#0d4c5c",
   "background_color": "#ffffff"
 }

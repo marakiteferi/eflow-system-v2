@@ -103,7 +103,7 @@ flowchart LR
 
 | Layer | Tools |
 | --- | --- |
-| Frontend | React 19, React Router, Tailwind CSS, React Flow, Recharts, react-signature-canvas, Axios |
+| Frontend | React 19, React Router, Tailwind CSS, React Flow, react-signature-canvas, Axios |
 | Backend | Node.js, Express 5, node-cron, Multer |
 | Database | PostgreSQL (`pg`) |
 | Documents | pdf-lib (stamping, certificates), pdf-parse and Tesseract.js (text extraction) |

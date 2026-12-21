@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import api from '../../api';
-import { PageHeader, Card, Button, inputClass, EmptyState } from '../ui';
+import { PageHeader, Card, Button, inputClass, EmptyState, Loading } from '../ui';
+import { formatDateTime } from '../../format';
 
 /** The full audit trail, searchable by action, person or document and by date, with CSV export. */
 const AuditLog = ({ showToast = () => {} }) => {
@@ -48,14 +49,14 @@ const AuditLog = ({ showToast = () => {} }) => {
   const filtered = filters.search || filters.startDate || filters.endDate;
 
   return (
-    <div className="space-y-6">
+    <div>
       <PageHeader
         title="Audit log"
         subtitle="Every sign-in, approval, change of access and workflow edit, newest first."
         actions={<Button variant="secondary" onClick={exportCsv} disabled={exporting}>{exporting ? 'Preparing…' : filtered ? 'Export these as CSV' : 'Export all as CSV'}</Button>}
       />
 
-      <Card className="p-4 flex flex-col md:flex-row gap-3">
+      <div className="flex flex-col md:flex-row gap-3 mb-4">
         <input value={filters.search} onChange={(e) => setFilters({ ...filters, search: e.target.value })}
           placeholder="Search actions, people or documents" aria-label="Search the audit log" className={`${inputClass} md:flex-1`} />
         <label className="flex items-center gap-2 text-sm text-gray-600">From
@@ -64,35 +65,35 @@ const AuditLog = ({ showToast = () => {} }) => {
         <label className="flex items-center gap-2 text-sm text-gray-600">To
           <input type="date" value={filters.endDate} onChange={(e) => setFilters({ ...filters, endDate: e.target.value })} className={inputClass} />
         </label>
-      </Card>
+      </div>
 
-      {loading ? <div className="p-8 text-center text-gray-500">Loading…</div> : logs.length === 0 ? (
+      {loading ? <Loading /> : logs.length === 0 ? (
         <EmptyState>No entries match.</EmptyState>
       ) : (
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="min-w-full text-sm">
-              <thead className="bg-gray-50 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
+            <table className="table-base">
+              <thead>
                 <tr>
-                  <th className="px-5 py-3">When</th>
-                  <th className="px-5 py-3">Who</th>
-                  <th className="px-5 py-3">What happened</th>
-                  <th className="px-5 py-3">Document</th>
+                  <th>When</th>
+                  <th>Who</th>
+                  <th>What happened</th>
+                  <th>Document</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody>
                 {logs.map((log) => (
-                  <tr key={log.id} className="hover:bg-gray-50 align-top">
-                    <td className="px-5 py-3 whitespace-nowrap text-gray-500">{new Date(log.timestamp).toLocaleString()}</td>
-                    <td className="px-5 py-3 whitespace-nowrap text-gray-800">{log.user_name || 'System'}</td>
-                    <td className="px-5 py-3 text-gray-900">{log.action}</td>
-                    <td className="px-5 py-3 text-gray-600">{log.document_title || <span className="text-gray-400">—</span>}</td>
+                  <tr key={log.id}>
+                    <td className="whitespace-nowrap text-gray-500">{formatDateTime(log.timestamp)}</td>
+                    <td className="whitespace-nowrap font-medium text-gray-900">{log.user_name || 'System'}</td>
+                    <td className="text-gray-700">{log.action}</td>
+                    <td className="text-gray-500">{log.document_title || <span className="text-gray-400">—</span>}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          {logs.length >= 300 && <p className="px-5 py-3 text-xs text-gray-500 border-t border-gray-100">Showing the latest 300. Narrow the search or export to see more.</p>}
+          {logs.length >= 300 && <p className="px-5 py-3 text-xs text-gray-500 border-t border-line">Showing the latest 300. Narrow the search or export to see more.</p>}
         </Card>
       )}
     </div>
