@@ -1,0 +1,47 @@
+Ran check git working tree status
+Ran restore client package-lock.json
+Analyzed README.md:L1-100
+Analyzed README.md:L101-211
+
+### 1. Regarding the `yaml` entry deletion
+
+That was **not deleted manually by me**. 
+
+When running `npm install` inside the `client/` folder, npm automatically pruned optional/peer sub-dependencies from `package-lock.json` based on the local npm resolver. 
+
+I have immediately run `git restore client/package-lock.json` to revert that change. Your git working tree is now completely clean (`nothing to commit, working tree clean`).
+
+---
+
+### 2. Demo Account Emails & Roles
+
+All accounts use the password: **`demo1234`**
+
+#### 🏛️ Office Staff & Heads
+| Office | Role / Position | Email | Name |
+| :--- | :--- | :--- | :--- |
+| **Registrar's Office** | **Head** (Registrar) | `registrar@example.com` | Hana Tesfaye |
+| | Deputy Registrar | `deputy.registrar@example.com` | Samuel Girma |
+| | Records Officer | `records@example.com` | Meron Alemu |
+| | General Staff Member | `staff2@example.com` | Demo Staff 2 |
+| **Library** | **Head** (Librarian) | `librarian@example.com` | Yonas Kebede |
+| | Circulation Officer | `library@example.com` | Liya Haile |
+| | General Staff Member | `staff@example.com` | Demo Staff |
+| **Finance Office** | **Head** (Finance) | `finance@example.com` | Tigist Worku |
+| | Cashier | `cashier@example.com` | Bereket Assefa |
+| **Dean of Students** | **Head** (Dean) | `dean@example.com` | Dr. Selam Mekonnen |
+| | Student Affairs Officer | `studentaffairs@example.com` | Kalkidan Tadesse |
+
+#### ⚙️ Administrative & Management
+| Role | Email | Name | Permissions |
+| :--- | :--- | :--- | :--- |
+| **System Administrator** | `admin@example.com` | Demo Admin | Full system control, People, Offices, Audit logs |
+| **Workflow Designer** | `designer@example.com` | Elias Negash | Design workflows & Manage offices |
+
+#### 🎓 Students
+| Role | Email | Name | Current Demo Documents |
+| :--- | :--- | :--- | :--- |
+| **Student** | `abebe@example.com` | Abebe Bikila | Official transcript (fully approved & stamped) |
+| **Student** | `sara@example.com` | Sara Mohammed | Transcript (waiting for Records), Fee waiver (waiting for decision) |
+| **Student** | `nahom@example.com` | Nahom Desta | Transcript (claimed by Cashier) |
+| **Student** | `ruth@example.com` | Ruth Abraham | Graduation clearance (in progress), ID replacement (sent back) |
