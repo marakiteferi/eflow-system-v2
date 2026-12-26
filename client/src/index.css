@@ -2,13 +2,184 @@
 @tailwind components;
 @tailwind utilities;
 
-.dark-theme {
-  filter: invert(1) hue-rotate(180deg);
-  background-color: #111;
+/* Design tokens. Tailwind's colours point here (tailwind.config.js). */
+@layer base {
+  :root {
+    color-scheme: light;
+
+    --canvas: 255 255 255;
+    --surface: 255 255 255;
+    --sidebar: 246 248 248;
+    --line: 227 231 232;
+
+    --gray-50: 247 249 249;
+    --gray-100: 239 242 242;
+    --gray-200: 227 231 232;
+    --gray-300: 205 211 213;
+    --gray-400: 143 153 157;
+    --gray-500: 97 108 113;
+    --gray-600: 75 86 91;
+    --gray-700: 54 64 69;
+    --gray-800: 34 43 47;
+    --gray-900: 17 24 27;
+
+    --brand-50: 237 245 247;
+    --brand-100: 217 234 238;
+    --brand-200: 181 213 221;
+    --brand-300: 129 183 196;
+    --brand-400: 72 145 162;
+    --brand-500: 33 116 135;
+    --brand-600: 17 94 112;
+    --brand-700: 13 76 92;
+    --brand-800: 10 59 72;
+
+    --green-50: 238 247 241;
+    --green-100: 217 238 225;
+    --green-200: 182 220 198;
+    --green-500: 46 145 92;
+    --green-600: 30 121 74;
+    --green-700: 24 98 61;
+    --green-800: 18 75 47;
+
+    --amber-50: 253 246 232;
+    --amber-100: 250 234 204;
+    --amber-200: 240 212 158;
+    --amber-500: 206 138 24;
+    --amber-600: 163 101 10;
+    --amber-700: 131 79 8;
+    --amber-800: 101 61 8;
+
+    --red-50: 253 241 239;
+    --red-100: 250 224 220;
+    --red-200: 241 193 186;
+    --red-500: 210 70 54;
+    --red-600: 183 52 38;
+    --red-700: 150 41 30;
+    --red-800: 116 32 24;
+
+    --accent: 13 76 92;
+    --accent-hover: 10 59 72;
+    --danger: 178 48 35;
+    --danger-hover: 150 41 30;
+  }
+
+  :root.dark-theme {
+    color-scheme: dark;
+
+    --canvas: 15 19 21;
+    --surface: 21 26 28;
+    --sidebar: 18 22 24;
+    --line: 41 49 52;
+
+    --gray-50: 27 33 35;
+    --gray-100: 34 41 44;
+    --gray-200: 47 56 59;
+    --gray-300: 68 79 83;
+    --gray-400: 118 130 135;
+    --gray-500: 151 162 166;
+    --gray-600: 175 185 188;
+    --gray-700: 200 208 210;
+    --gray-800: 222 228 229;
+    --gray-900: 240 244 244;
+
+    --brand-50: 20 38 43;
+    --brand-100: 24 50 58;
+    --brand-200: 31 70 81;
+    --brand-300: 43 98 113;
+    --brand-400: 62 135 153;
+    --brand-500: 88 166 185;
+    --brand-600: 119 190 207;
+    --brand-700: 148 206 220;
+    --brand-800: 184 224 233;
+
+    --green-50: 21 38 29;
+    --green-100: 25 51 37;
+    --green-200: 36 77 54;
+    --green-500: 72 172 115;
+    --green-600: 103 193 141;
+    --green-700: 137 209 167;
+    --green-800: 176 226 197;
+
+    --amber-50: 43 34 18;
+    --amber-100: 58 45 21;
+    --amber-200: 88 67 29;
+    --amber-500: 214 155 54;
+    --amber-600: 226 175 88;
+    --amber-700: 234 193 121;
+    --amber-800: 242 213 162;
+
+    --red-50: 46 25 22;
+    --red-100: 63 32 28;
+    --red-200: 97 47 40;
+    --red-500: 222 98 82;
+    --red-600: 235 130 116;
+    --red-700: 241 158 147;
+    --red-800: 247 190 182;
+
+    --accent: 28 112 132;
+    --accent-hover: 35 128 150;
+    --danger: 184 60 46;
+    --danger-hover: 200 74 59;
+  }
+
+  body {
+    @apply bg-canvas text-gray-900 font-sans antialiased;
+    font-feature-settings: 'kern', 'liga';
+  }
+  h1, h2, h3 { text-wrap: balance; }
+  button, a, input, select, textarea { @apply outline-none; }
+  button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
+    @apply ring-2 ring-brand-400 ring-offset-2 ring-offset-surface rounded-md;
+  }
+  input[type='checkbox'], input[type='radio'] { accent-color: rgb(var(--accent)); }
+  ::placeholder { @apply text-gray-400; opacity: 1; }
 }
-.dark-theme img,
-.dark-theme iframe,
-.dark-theme canvas,
-.dark-theme [style*="background-image"] {
-  filter: invert(1) hue-rotate(180deg);
+
+@layer components {
+  .field {
+    @apply block w-full h-10 px-3 text-sm text-gray-900 bg-surface border border-gray-300 rounded-lg transition-colors
+      hover:border-gray-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100
+      disabled:bg-gray-50 disabled:text-gray-500 disabled:hover:border-gray-300;
+  }
+  textarea.field { @apply h-auto py-2.5 leading-relaxed; }
+  select.field, select.field-sm {
+    @apply appearance-none bg-no-repeat;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23808b90' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 6.5 8 10l3.5-3.5'/%3E%3C/svg%3E");
+    background-size: 16px;
+    background-position: right 10px center;
+    padding-right: 32px;
+  }
+  .field-sm {
+    @apply h-8 px-2.5 text-xs text-gray-700 bg-surface border border-gray-300 rounded-md max-w-full
+      hover:border-gray-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100;
+  }
+  select.field-sm { background-position: right 6px center; padding-right: 24px; }
+
+  /* Tables: a quiet header, hairlines, and figures that line up */
+  .table-base { @apply w-full text-sm text-left; font-variant-numeric: tabular-nums; }
+  .table-base thead th { @apply relative px-5 py-3 text-[13px] font-medium text-gray-500 whitespace-nowrap border-b border-line; }
+  .table-base tbody td { @apply px-5 py-3.5 align-middle; }
+  .table-base tbody tr + tr td { @apply border-t border-line; }
+  .table-base tbody tr { @apply transition-colors; }
+  .table-base tbody tr:hover { @apply bg-gray-50; }
+
+  /* Scans, signatures and PDFs are always black on white */
+  .paper { background-color: #fff; }
+
+  .page-in { animation: page-in 0.24s ease-out; }
 }
+
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* Outside @layer: these class names come from the library, so Tailwind would drop them. */
+.react-flow__controls-button { @apply !bg-surface !border-line !text-gray-700; }
+.react-flow__controls-button:hover { @apply !bg-gray-100; }
+.react-flow__controls-button svg { fill: currentColor; }
+.react-flow__minimap { @apply !bg-surface; }
